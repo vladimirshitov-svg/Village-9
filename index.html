@@ -8,6 +8,8 @@
   html, body { margin: 0; overflow: hidden; background: #070a12; touch-action: none; height: 100%; font-family: system-ui, sans-serif; color: #dbe7ff; }
   canvas { display: block; }
   #hud { position: fixed; left: 12px; top: 12px; font-size: 13px; text-shadow: 0 0 8px #000; pointer-events: none; z-index: 10; }
+  #speedo { position: fixed; left: 12px; bottom: 12px; font: 700 20px monospace; text-shadow: 0 0 8px #000; pointer-events: none; z-index: 10; }
+  #combo { position: fixed; left: 50%; top: 18%; transform: translateX(-50%); font: 900 28px system-ui; color: #ffe28a; text-shadow: 0 0 12px #000; pointer-events: none; z-index: 10; opacity: 0; transition: opacity .2s; }
   #error { position: fixed; left: 12px; right: 12px; top: 40px; color: #ff6b6b; font: 12px monospace; background: rgba(0,0,0,.7); padding: 8px; border-radius: 6px; display: none; z-index: 40; white-space: pre-wrap; }
   .btn {
     position: fixed; z-index: 30; user-select: none; -webkit-user-select: none;
@@ -37,7 +39,7 @@
   }
   .panel h1 { margin: 0 0 10px; font-size: 20px; }
   .panel h2 { margin: 14px 0 8px; font-size: 15px; color: #9fb7e0; }
-  input {
+  input, select {
     width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid #334a70;
     background: #0b1220; color: #e6efff; font-size: 16px; box-sizing: border-box; margin-bottom: 10px;
   }
@@ -52,6 +54,8 @@
 </head>
 <body>
 <div id="hud">Winter Drift</div>
+<div id="speedo">0 км/ч</div>
+<div id="combo"></div>
 <div id="error"></div>
 
 <div class="btn" id="left">◀</div>
@@ -86,27 +90,65 @@ window.addEventListener('unhandledrejection', e => {
 <script type="module">
 import * as THREE from 'three';
 
-// ================= UI / RATING =================
+// ================= UI / RATING / SETTINGS =================
 const LS_NAME = 'wd_name';
 const LS_SCORES = 'wd_scores';
 const LS_SCORE = 'wd_my_score';
+const LS_COLOR = 'wd_color';
+const LS_QUALITY = 'wd_quality';
+const LS_BIN_KEY = 'wd_jsonbin_key';
+const LS_BIN_ID  = 'wd_jsonbin_id';
 
 const overlay = document.getElementById('overlay');
 const panel = document.getElementById('panel');
 const hud = document.getElementById('hud');
+const speedoEl = document.getElementById('speedo');
+const comboEl = document.getElementById('combo');
 
 let playerName = localStorage.getItem(LS_NAME) || '';
 let myScore = Number(localStorage.getItem(LS_SCORE) || 0);
+let carColor = localStorage.getItem(LS_COLOR) || '#d41818';
+let quality = localStorage.getItem(LS_QUALITY) || 'medium';
+
+const QUALITY_PRESETS = {
+  low:    { snow: 600,  pixelRatio: 1.0,  pool: 10, lodChunks: 1 },
+  medium: { snow: 1200, pixelRatio: 1.5,  pool: 14, lodChunks: 2 },
+  high:   { snow: 2000, pixelRatio: 2.0,  pool: 18, lodChunks: 2 }
+};
 
 function loadScores() {
   try { return JSON.parse(localStorage.getItem(LS_SCORES) || '{}'); }
   catch { return {}; }
 }
 function saveScores(obj) { localStorage.setItem(LS_SCORES, JSON.stringify(obj)); }
-function submitScore(name, score) {
+
+async function fetchRemoteScores() {
+  const id = localStorage.getItem(LS_BIN_ID);
+  if (!id) return null;
+  try {
+    const r = await fetch(`https://api.jsonbin.io/v3/b/${id}/latest`);
+    const j = await r.json();
+    return j.record || null;
+  } catch { return null; }
+}
+async function pushRemoteScores(obj) {
+  const id = localStorage.getItem(LS_BIN_ID);
+  const key = localStorage.getItem(LS_BIN_KEY);
+  if (!id || !key) return;
+  try {
+    await fetch(`https://api.jsonbin.io/v3/b/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type':'application/json', 'X-Master-Key': key },
+      body: JSON.stringify(obj)
+    });
+  } catch {}
+}
+
+async function submitScore(name, score) {
   const all = loadScores();
   if (!all[name] || all[name] < score) all[name] = Math.floor(score);
   saveScores(all);
+  await pushRemoteScores(all);
 }
 
 function showMainMenu() {
@@ -115,6 +157,20 @@ function showMainMenu() {
     <div>Ночная парковка · дрифт · снег</div>
     <h2>Имя игрока</h2>
     <input id="nameInput" maxlength="16" placeholder="Введи ник" value="${playerName.replace(/"/g,'&quot;')}" />
+    <h2>Цвет машины</h2>
+    <select id="colorInput">
+      <option value="#d41818" ${carColor==='#d41818'?'selected':''}>Красный</option>
+      <option value="#1e6bff" ${carColor==='#1e6bff'?'selected':''}>Синий</option>
+      <option value="#e8c21a" ${carColor==='#e8c21a'?'selected':''}>Жёлтый</option>
+      <option value="#222222" ${carColor==='#222222'?'selected':''}>Чёрный</option>
+      <option value="#eeeeee" ${carColor==='#eeeeee'?'selected':''}>Белый</option>
+    </select>
+    <h2>Качество</h2>
+    <select id="qualityInput">
+      <option value="low" ${quality==='low'?'selected':''}>Низкое</option>
+      <option value="medium" ${quality==='medium'?'selected':''}>Среднее</option>
+      <option value="high" ${quality==='high'?'selected':''}>Высокое</option>
+    </select>
     <button id="playBtn">Играть</button>
     <button id="scoresBtn" class="sec">Таблица лидеров</button>
     <h2>Рекорд: ${Math.floor(myScore)}</h2>
@@ -124,15 +180,28 @@ function showMainMenu() {
     const v = document.getElementById('nameInput').value.trim();
     if (!v) return;
     playerName = v;
+    carColor = document.getElementById('colorInput').value;
+    quality = document.getElementById('qualityInput').value;
     localStorage.setItem(LS_NAME, v);
+    localStorage.setItem(LS_COLOR, carColor);
+    localStorage.setItem(LS_QUALITY, quality);
+    applyQuality();
+    body.material.color.set(carColor);
     overlay.classList.add('hidden');
     resetCar();
   };
   document.getElementById('scoresBtn').onclick = showScores;
 }
 
-function showScores() {
-  const all = loadScores();
+async function showScores() {
+  let all = loadScores();
+  const remote = await fetchRemoteScores();
+  if (remote) {
+    for (const [k,v] of Object.entries(remote)) {
+      if (!all[k] || all[k] < v) all[k] = v;
+    }
+    saveScores(all);
+  }
   const entries = Object.entries(all).sort((a,b) => b[1]-a[1]).slice(0, 10);
   panel.innerHTML = `
     <h1>🏆 Лидеры</h1>
@@ -163,7 +232,7 @@ if (!playerName) showMainMenu(); else overlay.classList.add('hidden');
 // ================= THREE =================
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x070a12);
-scene.fog = new THREE.FogExp2(0x070a12, 0.0045);
+scene.fog = new THREE.FogExp2(0x070a12, 0.006);
 
 const camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.1, 700);
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -186,10 +255,33 @@ const ground = new THREE.Mesh(
 ground.rotation.x = -Math.PI/2;
 scene.add(ground);
 
+// ================= ТЕКСТУРЫ =================
+function makeSnowflakeTexture() {
+  const c = document.createElement('canvas'); c.width = 32; c.height = 32;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(16,16,0,16,16,16);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.6, 'rgba(255,255,255,0.8)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g; ctx.fillRect(0,0,32,32);
+  const t = new THREE.CanvasTexture(c);
+  return t;
+}
+function makeGlowTexture() {
+  const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(32,32,0,32,32,32);
+  g.addColorStop(0, 'rgba(255,233,168,0.95)');
+  g.addColorStop(0.5, 'rgba(255,233,168,0.35)');
+  g.addColorStop(1, 'rgba(255,233,168,0)');
+  ctx.fillStyle = g; ctx.fillRect(0,0,64,64);
+  return new THREE.CanvasTexture(c);
+}
+const snowTex = makeSnowflakeTexture();
+const glowTex = makeGlowTexture();
+
 // ================= ПАРКОВКА =================
-const SPOT_W = 2.5;
-const SPOT_L = 5.3;
-const SPOTS_PER_ROW = 8;
+const SPOT_W = 2.5, SPOT_L = 5.3, SPOTS_PER_ROW = 8;
 const ROW_W = SPOTS_PER_ROW * SPOT_W;
 const AISLE_W = 6.0;
 const BLOCK_LEN = SPOT_L*2 + AISLE_W;
@@ -200,28 +292,28 @@ const MAX_CHUNKS = (CHUNK_GRID*2+1)**2;
 const MAX_LINES = MAX_CHUNKS * 2 * 2 * (SPOTS_PER_ROW+1);
 const MAX_CURBS = MAX_CHUNKS * 2 * 2;
 const MAX_LAMPS = MAX_CHUNKS * 2 * 2 * 3;
-const MAX_CARS = MAX_CHUNKS;
+const MAX_CARS  = MAX_CHUNKS;
+const MAX_ARROWS = MAX_CHUNKS * 2 * 2 * 2;
 
 function makeInstanced(geo, mat, count) {
   const m = new THREE.InstancedMesh(geo, mat, count);
-  m.frustumCulled = false;
-  m.count = 0;
-  scene.add(m);
-  return m;
+  m.frustumCulled = false; m.count = 0; scene.add(m); return m;
 }
 
 const lineMat = new THREE.MeshBasicMaterial({ color: 0xe8eefc });
 const curbMat = new THREE.MeshStandardMaterial({ color: 0x6a6f7a, roughness: 0.9 });
 const poleMat = new THREE.MeshStandardMaterial({ color: 0x4a505c, roughness: 0.7 });
 const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfff2bb });
-const poolMat = new THREE.MeshBasicMaterial({ color: 0xffe9a8, transparent: true, opacity: 0.18, depthWrite: false });
+const poolMat = new THREE.MeshBasicMaterial({ map: glowTex, color: 0xffe9a8, transparent: true, opacity: 0.9, depthWrite: false });
+const arrowMat = new THREE.MeshBasicMaterial({ color: 0xf5d442 });
 
 const lineGeoH = new THREE.BoxGeometry(ROW_W, 0.02, 0.12);
 const lineGeoV = new THREE.BoxGeometry(0.12, 0.02, SPOT_L);
 const curbGeo  = new THREE.BoxGeometry(0.35, 0.25, CHUNK_LEN);
 const poleGeo  = new THREE.CylinderGeometry(0.12, 0.16, 9, 6);
 const bulbGeo  = new THREE.SphereGeometry(0.32, 6, 6);
-const poolGeo  = new THREE.CircleGeometry(5, 16);
+const poolGeo  = new THREE.CircleGeometry(6, 24);
+const arrowGeo = new THREE.BoxGeometry(0.4, 0.02, 2.4);
 
 const linesH = makeInstanced(lineGeoH, lineMat, MAX_LINES);
 const linesV = makeInstanced(lineGeoV, lineMat, MAX_LINES);
@@ -229,6 +321,7 @@ const curbs  = makeInstanced(curbGeo,  curbMat, MAX_CURBS);
 const poles  = makeInstanced(poleGeo,  poleMat, MAX_LAMPS);
 const bulbs  = makeInstanced(bulbGeo,  bulbMat, MAX_LAMPS);
 const pools  = makeInstanced(poolGeo,  poolMat, MAX_LAMPS);
+const arrows = makeInstanced(arrowGeo, arrowMat, MAX_ARROWS);
 
 const carBodyGeo = new THREE.BoxGeometry(1.9, 0.75, 4.2);
 const carMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 });
@@ -242,9 +335,8 @@ let obstacles = [];
 
 function resetInstances() {
   obstacles = [];
-  linesH.count = linesV.count = curbs.count = poles.count = bulbs.count = pools.count = parkedCars.count = 0;
+  linesH.count = linesV.count = curbs.count = poles.count = bulbs.count = pools.count = parkedCars.count = arrows.count = 0;
 }
-
 function pushInst(mesh, x,y,z, ry=0, sx=1,sy=1,sz=1) {
   dummy.position.set(x,y,z);
   dummy.rotation.set(0, ry, 0);
@@ -255,11 +347,10 @@ function pushInst(mesh, x,y,z, ry=0, sx=1,sy=1,sz=1) {
   mesh.instanceMatrix.needsUpdate = true;
   return idx;
 }
-
 function pushPool(x, z) {
   dummy.position.set(x, 0.03, z);
   dummy.rotation.set(-Math.PI/2, 0, 0);
-  dummy.scale.set(1.6,1.6,1.6);
+  dummy.scale.set(1.4,1.4,1.4);
   dummy.updateMatrix();
   const idx = pools.count++;
   pools.setMatrixAt(idx, dummy.matrix);
@@ -270,7 +361,7 @@ function pushPool(x, z) {
 const car = new THREE.Group();
 const body = new THREE.Mesh(
   new THREE.BoxGeometry(2.0, 0.7, 4.4),
-  new THREE.MeshStandardMaterial({ color: 0xd41818, roughness: 0.35, metalness: 0.55 })
+  new THREE.MeshStandardMaterial({ color: new THREE.Color(carColor), roughness: 0.35, metalness: 0.55 })
 );
 body.position.y = 0.75; car.add(body);
 const cabin = new THREE.Mesh(
@@ -278,10 +369,16 @@ const cabin = new THREE.Mesh(
   new THREE.MeshStandardMaterial({ color: 0x1a0505, roughness: 0.5 })
 );
 cabin.position.set(0, 1.35, -0.2); car.add(cabin);
+
+const wheels = [];
 const wheelMat = new THREE.MeshStandardMaterial({ color: 0x111111 });
-for (const [x,y,z] of [[-1.05,0.4,1.4],[1.05,0.4,1.4],[-1.05,0.4,-1.4],[1.05,0.4,-1.4]]) {
+const wheelPos = [[-1.05,0.4,1.4],[1.05,0.4,1.4],[-1.05,0.4,-1.4],[1.05,0.4,-1.4]];
+for (let i=0;i<4;i++){
   const w = new THREE.Mesh(new THREE.CylinderGeometry(0.4,0.4,0.3,10), wheelMat);
-  w.rotation.z = Math.PI/2; w.position.set(x,y,z); car.add(w);
+  w.rotation.z = Math.PI/2;
+  w.position.set(wheelPos[i][0], wheelPos[i][1], wheelPos[i][2]);
+  car.add(w);
+  wheels.push(w);
 }
 
 const headMat = new THREE.MeshBasicMaterial({ color: 0xfff6cc });
@@ -289,7 +386,7 @@ for (const x of [-0.65,0.65]) {
   const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.16, 6, 6), headMat);
   lamp.position.set(x,0.8,2.2); car.add(lamp);
 }
-const spot = new THREE.SpotLight(0xfff2cc, 80, 55, Math.PI/4.5, 0.5, 1.4);
+const spot = new THREE.SpotLight(0xfff2cc, 80, 55, Math.PI/4.5, 0.6, 1.4);
 spot.position.set(0, 0.95, 2.2);
 const spotTarget = new THREE.Object3D();
 spotTarget.position.set(0, 0.2, 16);
@@ -298,10 +395,15 @@ spot.target = spotTarget;
 car.add(spot);
 
 const tailMat = new THREE.MeshBasicMaterial({ color: 0xff2a2a });
+const tails = [];
 for (const x of [-0.7,0.7]) {
   const tail = new THREE.Mesh(new THREE.BoxGeometry(0.35,0.18,0.08), tailMat);
-  tail.position.set(x,0.85,-2.22); car.add(tail);
+  tail.position.set(x,0.85,-2.22); car.add(tail); tails.push(tail);
 }
+const tailGlow = new THREE.PointLight(0xff2200, 10, 8, 2);
+tailGlow.position.set(0, 0.9, -2.5);
+car.add(tailGlow);
+
 scene.add(car);
 
 // ================= СОСТОЯНИЕ =================
@@ -426,22 +528,62 @@ function updateSkids(){
   }
 }
 
-// ================= СНЕГ =================
-const SNOW = 1500;
-const snowGeo = new THREE.BufferGeometry();
-const snowPos = new Float32Array(SNOW*3);
-const snowVel = new Float32Array(SNOW);
-for (let i=0;i<SNOW;i++){
-  snowPos[i*3]   = (Math.random()-0.5)*140;
-  snowPos[i*3+1] = Math.random()*35;
-  snowPos[i*3+2] = (Math.random()-0.5)*140;
-  snowVel[i] = 2 + Math.random()*2.5;
-}
-snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos,3));
-const snow = new THREE.Points(snowGeo, new THREE.PointsMaterial({
-  color:0xffffff, size:0.16, transparent:true, opacity:0.85, depthWrite:false
+// ================= ДЫМ =================
+const SMOKE = 120;
+const smokeGeo = new THREE.BufferGeometry();
+const smokePos = new Float32Array(SMOKE*3);
+const smokeLife = new Float32Array(SMOKE);
+const smokeVel = new Float32Array(SMOKE*3);
+for (let i=0;i<SMOKE;i++){ smokePos[i*3+1] = -100; }
+smokeGeo.setAttribute('position', new THREE.BufferAttribute(smokePos,3));
+const smoke = new THREE.Points(smokeGeo, new THREE.PointsMaterial({
+  map: snowTex, color: 0xdddddd, size: 1.2, transparent: true, opacity: 0.6, depthWrite: false
 }));
-scene.add(snow);
+scene.add(smoke);
+let smokeHead = 0;
+function spawnSmoke(x,z){
+  const i = smokeHead; smokeHead = (smokeHead+1)%SMOKE;
+  smokePos[i*3] = x; smokePos[i*3+1] = 0.3; smokePos[i*3+2] = z;
+  smokeVel[i*3] = (Math.random()-0.5)*1.2;
+  smokeVel[i*3+1] = 1.0 + Math.random()*1.5;
+  smokeVel[i*3+2] = (Math.random()-0.5)*1.2;
+  smokeLife[i] = 0.6;
+}
+function updateSmoke(dt){
+  for (let i=0;i<SMOKE;i++){
+    if (smokeLife[i] > 0){
+      smokeLife[i] -= dt;
+      smokePos[i*3]   += smokeVel[i*3]*dt;
+      smokePos[i*3+1] += smokeVel[i*3+1]*dt;
+      smokePos[i*3+2] += smokeVel[i*3+2]*dt;
+      if (smokeLife[i] <= 0) smokePos[i*3+1] = -100;
+    }
+  }
+  smokeGeo.attributes.position.needsUpdate = true;
+}
+
+// ================= СНЕГ =================
+let SNOW = QUALITY_PRESETS[quality].snow;
+let snowGeo, snow, snowPos, snowVel;
+function buildSnow(){
+  if (snow) scene.remove(snow);
+  SNOW = QUALITY_PRESETS[quality].snow;
+  snowGeo = new THREE.BufferGeometry();
+  snowPos = new Float32Array(SNOW*3);
+  snowVel = new Float32Array(SNOW);
+  for (let i=0;i<SNOW;i++){
+    snowPos[i*3]   = (Math.random()-0.5)*140;
+    snowPos[i*3+1] = Math.random()*35;
+    snowPos[i*3+2] = (Math.random()-0.5)*140;
+    snowVel[i] = 2 + Math.random()*2.5;
+  }
+  snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos,3));
+  snow = new THREE.Points(snowGeo, new THREE.PointsMaterial({
+    map: snowTex, color:0xffffff, size:0.22, transparent:true, opacity:0.85, depthWrite:false
+  }));
+  scene.add(snow);
+}
+buildSnow();
 
 // ================= ЧАНКИ =================
 const chunkCache = new Map();
@@ -452,6 +594,8 @@ function buildChunk(ix,iz){
   const baseX = ix*CHUNK_LEN;
   const baseZ = iz*CHUNK_LEN;
   const hash = chunkHash(ix,iz);
+  const distanceChunk = Math.hypot(ix - Math.floor(carState.pos.x/CHUNK_LEN), iz - Math.floor(carState.pos.z/CHUNK_LEN));
+  const detailed = distanceChunk <= QUALITY_PRESETS[quality].lodChunks;
 
   for (let b=0;b<2;b++){
     const zStart = baseZ + b*BLOCK_LEN;
@@ -459,22 +603,40 @@ function buildChunk(ix,iz){
 
     for (let r=0;r<2;r++){
       const z0 = rowZ[r];
-      pushInst(linesH, baseX, 0.02, z0+0.06);
+      const lIdxH = pushInst(linesH, baseX, 0.02, z0+0.06);
+      colorTmp.setHSL(0, 0, 0.85 + Math.random()*0.15);
+      linesH.setColorAt(lIdxH, colorTmp);
+
       for (let i=0;i<=SPOTS_PER_ROW;i++){
         const lx = baseX - HALF_ROW + i*SPOT_W;
-        pushInst(linesV, lx, 0.02, z0 + SPOT_L/2);
+        const lIdxV = pushInst(linesV, lx, 0.02, z0 + SPOT_L/2);
+        colorTmp.setHSL(0, 0, 0.85 + Math.random()*0.15);
+        linesV.setColorAt(lIdxV, colorTmp);
       }
       const curbZ = (r===0) ? z0-0.4 : z0+SPOT_L+0.4;
       pushInst(curbs, baseX, 0.125, curbZ, Math.PI/2, 1,1,1);
 
-      for (let k=-1;k<=1;k++){
-        const lx = baseX + k*(HALF_ROW-1);
-        pushInst(poles, lx, 4.5, curbZ);
-        pushInst(bulbs, lx, 8.75, curbZ);
-        pushPool(lx, curbZ);
+      if (detailed) {
+        for (let k=-1;k<=1;k++){
+          const lx = baseX + k*(HALF_ROW-1);
+          pushInst(poles, lx, 4.5, curbZ);
+          pushInst(bulbs, lx, 8.75, curbZ);
+          pushPool(lx, curbZ);
+        }
       }
     }
+
+    // стрелки на проезде
+    const aisleZ = zStart + SPOT_L + AISLE_W/2;
+    for (let k=-1;k<=1;k++){
+      const ax = baseX + k*(HALF_ROW-2);
+      const idx = pushInst(arrows, ax, 0.02, aisleZ, 0);
+      colorTmp.setHex(0xf5d442);
+      arrows.setColorAt(idx, colorTmp);
+    }
   }
+  linesH.instanceColor.needsUpdate = true;
+  linesV.instanceColor.needsUpdate = true;
 
   if ((hash & 3) !== 0) {
     const idx = (hash>>>2) & 0x7fffffff;
@@ -516,6 +678,9 @@ function updateChunks() {
 
 // ================= ФИЗИКА =================
 let driftScoreTimer = 0;
+let combo = 0;
+let comboTimer = 0;
+
 function updateCar(dt){
   const accel = input.gas ? 1 : input.brake ? -0.7 : 0;
   const steerInput = (input.left?1:0) - (input.right?1:0);
@@ -554,7 +719,24 @@ function updateCar(dt){
     if (dx*dx + dz*dz < (o.r+1.2)*(o.r+1.2)) { blocked = true; break; }
   }
   if (!blocked) carState.pos.copy(nextPos);
-  else carState.velocity.multiplyScalar(0.2);
+  else { carState.velocity.multiplyScalar(0.2); combo = 0; }
+
+  // наклон кузова
+  const rollTarget = -carState.steer * Math.min(0.12, Math.abs(vLong)/100);
+  body.rotation.z += (rollTarget - body.rotation.z) * Math.min(1, dt*4);
+  const pitchTarget = (input.gas ? -0.03 : input.brake ? 0.04 : 0);
+  body.rotation.x += (pitchTarget - body.rotation.x) * Math.min(1, dt*4);
+
+  // колёса
+  const wheelSpin = vLong * dt / 0.4;
+  for (let i=0;i<4;i++){
+    wheels[i].rotation.x += wheelSpin;
+    if (i < 2) wheels[i].rotation.y = carState.steer * 0.5;
+  }
+
+  // стоп-сигналы
+  tailGlow.intensity = input.brake ? 25 : 10;
+  tails.forEach(t => t.material.color.setHex(input.brake ? 0xff5555 : 0xff2a2a));
 
   car.position.copy(carState.pos);
   car.rotation.y = carState.angle;
@@ -563,13 +745,25 @@ function updateCar(dt){
   const drifting = (Math.abs(vLat) > 3) && spd > 6;
   if (drifting) {
     driftScoreTimer += dt;
-    myScore += (Math.abs(vLat) * dt * 12);
+    combo = Math.min(10, combo + dt * 1.5);
+    myScore += (Math.abs(vLat) * dt * 12 * combo);
+    comboTimer = 1.2;
+    if (Math.random() < 0.4) spawnSmoke(carState.pos.x, carState.pos.z);
   } else if (driftScoreTimer > 0) {
     if (myScore > 0) submitScore(playerName || 'гость', myScore);
     localStorage.setItem(LS_SCORE, String(Math.floor(myScore)));
     driftScoreTimer = 0;
   }
+  if (comboTimer > 0) { comboTimer -= dt; if (comboTimer <= 0) combo = 0; }
+
   hud.textContent = `Winter Drift · ${playerName || 'гость'} · ${Math.floor(myScore)}`;
+  speedoEl.textContent = `${Math.round(spd * 3.6)} км/ч`;
+  if (combo > 1.05) {
+    comboEl.style.opacity = '1';
+    comboEl.textContent = `x${combo.toFixed(1)} дрифт`;
+  } else {
+    comboEl.style.opacity = '0';
+  }
 }
 
 function updateCamera(dt){
@@ -584,9 +778,11 @@ function updateCamera(dt){
 
 function updateSnow(dt){
   const arr = snowGeo.attributes.position.array;
+  const t = performance.now() * 0.001;
   for (let i=0;i<SNOW;i++){
     arr[i*3+1] -= snowVel[i]*dt;
-    arr[i*3] += Math.sin(performance.now()*0.0005 + i) * 0.02;
+    arr[i*3]   += Math.sin(t + i) * 0.03;
+    arr[i*3+2] += Math.cos(t*0.7 + i) * 0.02;
     if (arr[i*3+1] < 0){
       arr[i*3+1] = 35;
       arr[i*3]   = carState.pos.x + (Math.random()-0.5)*140;
@@ -596,6 +792,12 @@ function updateSnow(dt){
   snowGeo.attributes.position.needsUpdate = true;
 }
 
+function applyQuality() {
+  const q = QUALITY_PRESETS[quality];
+  renderer.setPixelRatio(Math.min(devicePixelRatio, q.pixelRatio));
+  buildSnow();
+}
+
 // ================= ЦИКЛ =================
 const clock = new THREE.Clock();
 function animate(){
@@ -603,6 +805,7 @@ function animate(){
   updateChunks();
   updateCar(dt);
   updateSkids();
+  updateSmoke(dt);
   updateCamera(dt);
   updateSnow(dt);
   renderer.render(scene, camera);
@@ -611,6 +814,8 @@ function animate(){
 
 updateChunks();
 resetCar();
+applyQuality();
+body.material.color.set(carColor);
 animate();
 
 addEventListener('resize', () => {
