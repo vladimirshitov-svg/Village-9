@@ -372,7 +372,7 @@ function buildCarModel(color, isPlayer = false) {
     g.add(wg); wheels.push(wg);
   }
 
-  const lights = { head: [], tail: [], reverse: [], tailGlow: null };
+  const lights = { head: [], tails: [], reverse: [], tailGlow: null };
   if (isPlayer) {
     const headMat = new THREE.MeshBasicMaterial({ color: 0xfff6cc });
     for (const x of [-0.6,0.6]) {
@@ -384,7 +384,7 @@ function buildCarModel(color, isPlayer = false) {
     for (const x of [-0.65,0.65]) {
       const tail = new THREE.Mesh(new THREE.BoxGeometry(0.35,0.18,0.08), tailMat);
       tail.position.set(x,0.85,-2.16); g.add(tail);
-      lights.tail.push(tail);
+      lights.tails.push(tail);
     }
     const revMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
     for (const x of [-0.25,0.25]) {
@@ -418,40 +418,34 @@ car.add(spot);
 
 const tailGlow = carLights.tailGlow;
 
-// ================= САЛОН (для вида от первого лица) =================
+// ================= САЛОН =================
 const interiorGroup = new THREE.Group();
 interiorGroup.visible = false;
 car.add(interiorGroup);
 
 const dashMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1e, roughness: 0.7, metalness: 0.2 });
 const trimMat = new THREE.MeshStandardMaterial({ color: 0x2a2a30, roughness: 0.5, metalness: 0.3 });
-const gaugeMat = new THREE.MeshBasicMaterial({ color: 0x222222 });
 const gaugeBgMat = new THREE.MeshBasicMaterial({ color: 0x0a0a0a });
 const needleMat = new THREE.MeshBasicMaterial({ color: 0xffaa22 });
 const radioMat = new THREE.MeshStandardMaterial({ color: 0x101010, roughness: 0.4 });
 const radioGlowMat = new THREE.MeshBasicMaterial({ color: 0x33aaff });
 const knobMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.5 });
 
-// Торпедо
 const dash = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.35, 0.6), dashMat);
 dash.position.set(0, 0.95, 0.85); interiorGroup.add(dash);
-// Центральная консоль
 const consoleBox = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.5, 0.35), trimMat);
 consoleBox.position.set(0, 0.75, 0.55); interiorGroup.add(consoleBox);
 
-// Приборная панель (за рулём)
 const cluster = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.22, 0.08), gaugeBgMat);
 cluster.position.set(-0.45, 1.12, 1.02); interiorGroup.add(cluster);
 const gaugeNeedle = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.16, 0.02), needleMat);
 gaugeNeedle.position.set(-0.45, 1.12, 1.08); interiorGroup.add(gaugeNeedle);
 
-// Магнитола с подсветкой
 const radio = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.12, 0.06), radioMat);
 radio.position.set(0, 0.85, 0.98); interiorGroup.add(radio);
 const radioDisplay = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.05, 0.01), radioGlowMat);
 radioDisplay.position.set(0, 0.85, 1.01); interiorGroup.add(radioDisplay);
 
-// Ручка КПП
 const gearStick = new THREE.Group();
 const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.025, 0.3, 8), knobMat);
 stick.position.y = 0.15; gearStick.add(stick);
@@ -459,7 +453,6 @@ const knob = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 10), radioMat);
 knob.position.y = 0.32; gearStick.add(knob);
 gearStick.position.set(0, 0.55, 0.35); interiorGroup.add(gearStick);
 
-// Руль
 const steeringGroup = new THREE.Group();
 const wheelRim = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.025, 8, 24), knobMat);
 wheelRim.rotation.x = Math.PI/2; steeringGroup.add(wheelRim);
@@ -471,7 +464,6 @@ steeringGroup.position.set(-0.45, 0.95, 0.95);
 steeringGroup.rotation.x = -0.35;
 interiorGroup.add(steeringGroup);
 
-// Точка камеры от первого лица
 const fpCamPos = new THREE.Vector3(-0.45, 1.15, 0.55);
 
 // ================= ПРИПАРКОВАННЫЕ МАШИНЫ =================
@@ -559,9 +551,7 @@ let audioCtx = null;
 let engineOsc = null, engineOsc2 = null, engineGain = null, engineFilter = null;
 let skidNoise = null, skidGain = null;
 let engineRunning = false;
-
-let radioGain = null;
-let radioTimer = null;
+let radioEl = null;
 
 function initAudio() {
   if (audioCtx) return;
@@ -608,56 +598,48 @@ function initAudio() {
   skidNoise.connect(filter).connect(skidGain).connect(audioCtx.destination);
   skidNoise.start();
 
-  // Радио: простой чилловый бас/арпеджио
-  radioGain = audioCtx.createGain();
-  radioGain.gain.value = 0;
-  radioGain.connect(audioCtx.destination);
-
-  startRadioLoop();
+  // Настоящее радио через Radio-Browser.info
+  radioEl = new Audio();
+  radioEl.crossOrigin = 'anonymous';
+  radioEl.volume = 0.6;
+  radioEl.addEventListener('error', () => {
+    console.log('Radio stream error');
+  });
+  fetchRadioStations();
 }
 document.getElementById('gas').addEventListener('touchstart', initAudio, { once: true });
 document.getElementById('gas').addEventListener('mousedown', initAudio, { once: true });
 
-let radioStep = 0;
-function startRadioLoop() {
-  if (radioTimer) return;
-  radioTimer = setInterval(() => {
-    if (!radioOn || !audioCtx || !radioGain) return;
-    const t = audioCtx.currentTime;
-    const notes = [55, 65.4, 73.4, 82.4, 98, 110, 130.8, 146.8];
-    const f = notes[radioStep % notes.length];
-    const osc = audioCtx.createOscillator();
-    osc.type = 'triangle';
-    osc.frequency.value = f;
-    const g = audioCtx.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.22, t + 0.05);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
-    osc.connect(g).connect(radioGain);
-    osc.start(t); osc.stop(t + 0.65);
+let radioStations = [];
+let radioIndex = 0;
 
-    if (radioStep % 4 === 0) {
-      const k = audioCtx.createOscillator();
-      k.type = 'sine';
-      k.frequency.value = f * 0.5;
-      const kg = audioCtx.createGain();
-      kg.gain.setValueAtTime(0.0001, t);
-      kg.gain.exponentialRampToValueAtTime(0.25, t + 0.03);
-      kg.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
-      k.connect(kg).connect(radioGain);
-      k.start(t); k.stop(t + 0.95);
-    }
-    radioStep++;
-  }, 400);
+async function fetchRadioStations() {
+  try {
+    const res = await fetch('https://de1.api.radio-browser.info/json/stations/search?limit=20&hidebroken=true&order=votes&reverse=true');
+    const data = await res.json();
+    radioStations = data.filter(s => s.url && s.url.startsWith('https://')).slice(0, 20);
+    console.log('Radio stations loaded:', radioStations.length);
+  } catch (e) {
+    console.log('Radio fetch failed', e);
+  }
+}
+
+function playRadioStation() {
+  if (!radioEl || !radioStations.length) return;
+  const st = radioStations[radioIndex % radioStations.length];
+  radioEl.src = st.url;
+  radioEl.play().catch(() => {});
 }
 
 function toggleRadio() {
   initAudio();
   if (!audioCtx) return;
   radioOn = !radioOn;
-  if (radioGain) {
-    radioGain.gain.cancelScheduledValues(audioCtx.currentTime);
-    radioGain.gain.linearRampToValueAtTime(radioOn ? 0.5 : 0, audioCtx.currentTime + 0.15);
+  if (radioOn) {
+    if (!radioStations.length) fetchRadioStations().then(playRadioStation);
+    else playRadioStation();
+  } else {
+    if (radioEl) radioEl.pause();
   }
   document.getElementById('radioBtn').style.background = radioOn ? 'rgba(80,200,255,.4)' : 'rgba(255,255,255,.14)';
 }
@@ -667,8 +649,7 @@ function toggleCamera() {
   interiorGroup.visible = firstPerson;
   document.getElementById('camBtn').style.background = firstPerson ? 'rgba(80,200,255,.4)' : 'rgba(255,255,255,.14)';
   if (firstPerson) {
-    // прячем кузов, чтобы не мешал
-    car.children.forEach((c, idx) => {
+    car.children.forEach((c) => {
       if (c !== interiorGroup && c !== spot && c !== spotTarget) c.visible = false;
     });
   } else {
@@ -1038,7 +1019,6 @@ function updateCar(dt){
     }
   }
 
-  // Руль и КПП в салоне
   steeringGroup.rotation.z = carState.steer * 1.5;
   gaugeNeedle.rotation.z = -Math.min(1, Math.abs(vLong)/40) * 1.2;
   gearStick.rotation.x = (input.gas ? -0.15 : input.brake ? 0.15 : 0);
@@ -1111,7 +1091,6 @@ const camTemp = new THREE.Vector3();
 
 function updateCamera(dt){
   if (firstPerson) {
-    // вид из салона: камера на месте водителя, смотрит вперёд
     const s = Math.sin(carState.angle), c = Math.cos(carState.angle);
     const worldX = carState.pos.x + c*fpCamPos.x + s*fpCamPos.z;
     const worldZ = carState.pos.z - s*fpCamPos.x + c*fpCamPos.z;
