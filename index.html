@@ -11,6 +11,7 @@
   #speedo { position: fixed; left: 12px; bottom: 12px; font: 700 20px monospace; text-shadow: 0 0 8px #000; pointer-events: none; z-index: 10; }
   #combo { position: fixed; left: 50%; top: 18%; transform: translateX(-50%); font: 900 28px system-ui; color: #ffe28a; text-shadow: 0 0 12px #000; pointer-events: none; z-index: 10; opacity: 0; transition: opacity .2s; }
   #error { position: fixed; left: 12px; right: 12px; top: 40px; color: #ff6b6b; font: 12px monospace; background: rgba(0,0,0,.7); padding: 8px; border-radius: 6px; display: none; z-index: 60; white-space: pre-wrap; }
+  #radioInfo { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); font: 12px system-ui; color: #9fc6ff; text-shadow: 0 0 8px #000; pointer-events: none; z-index: 10; opacity: 0; transition: opacity .3s; }
 
   .btn {
     position: fixed; z-index: 30; user-select: none; -webkit-user-select: none;
@@ -28,6 +29,7 @@
   #menuBtn { right: 20px; top: 20px; width: 52px; height: 52px; font-size: 12px; }
   #reset  { right: 80px; top: 20px; width: 52px; height: 52px; font-size: 12px; }
   #radioBtn { right: 140px; top: 20px; width: 52px; height: 52px; font-size: 16px; }
+  #nextStationBtn { right: 200px; top: 20px; width: 52px; height: 52px; font-size: 14px; }
 
   #overlay {
     position: fixed; inset: 0; background: radial-gradient(circle at 50% 35%, rgba(15,25,45,.78), rgba(3,5,10,.96));
@@ -68,6 +70,7 @@
 <div id="speedo">0 км/ч</div>
 <div id="combo"></div>
 <div id="error"></div>
+<div id="radioInfo"></div>
 
 <div class="btn" id="left">◀</div>
 <div class="btn" id="right">▶</div>
@@ -77,6 +80,7 @@
 <div class="btn" id="menuBtn">☰</div>
 <div class="btn" id="reset">R</div>
 <div class="btn" id="radioBtn">📻</div>
+<div class="btn" id="nextStationBtn">⏭</div>
 
 <div id="overlay">
   <div class="panel" id="panel"></div>
@@ -114,6 +118,7 @@ const panel = document.getElementById('panel');
 const hud = document.getElementById('hud');
 const speedoEl = document.getElementById('speedo');
 const comboEl = document.getElementById('combo');
+const radioInfoEl = document.getElementById('radioInfo');
 
 let playerName = localStorage.getItem(LS_NAME) || '';
 let myScore = Number(localStorage.getItem(LS_SCORE) || 0);
@@ -247,24 +252,17 @@ const snowTex = makeSnowflakeTexture();
 // ================= ДОРОГА =================
 const ROAD_W = 11.0;
 const SEG_LEN = 10.0;
-const AHEAD = 220;   // метров вперёд
-const BEHIND = 40;   // метров позади
-const SEG_COUNT = Math.ceil((AHEAD + BEHIND) / SEG_LEN) + 2;
+const AHEAD = 220;
+const BEHIND = 40;
 
-// Геометрия сегмента: асфальт + разметка
 function buildSegmentGeometries() {
-  // Асфальт: лента на SEG_LEN
   const roadGeo = new THREE.BufferGeometry();
   const hw = ROAD_W / 2;
-  const verts = new Float32Array([
-    -hw, 0, 0,  hw, 0, 0,  -hw, 0, SEG_LEN,  hw, 0, SEG_LEN
-  ]);
-  const idx = [0, 2, 1, 1, 2, 3];
+  const verts = new Float32Array([ -hw, 0, 0,  hw, 0, 0,  -hw, 0, SEG_LEN,  hw, 0, SEG_LEN ]);
   roadGeo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
-  roadGeo.setIndex(idx);
+  roadGeo.setIndex([0, 2, 1, 1, 2, 3]);
   roadGeo.computeVertexNormals();
 
-  // Разметка: центральная + две краевые (отдельные тонкие полосы)
   function makeLineGeo(offsetX, width) {
     const g = new THREE.BufferGeometry();
     const x0 = offsetX - width/2, x1 = offsetX + width/2;
@@ -431,12 +429,35 @@ function initAudio() {
 document.getElementById('gas').addEventListener('touchstart', initAudio, { once: true });
 document.getElementById('gas').addEventListener('mousedown', initAudio, { once: true });
 
+// ================= РАДИО (ФИЛЬТР ПО МУЗЫКЕ) =================
 async function fetchRadioStations() {
   try {
-    const res = await fetch('https://de1.api.radio-browser.info/json/stations/search?limit=20&hidebroken=true&order=votes&reverse=true');
+    // Ищем станции с тегом music, сортируем по популярности
+    const res = await fetch('https://de1.api.radio-browser.info/json/stations/search?limit=40&hidebroken=true&tag=music&order=votes&reverse=true');
     const data = await res.json();
-    radioStations = data.filter(s => s.url && s.url.startsWith('https://')).slice(0, 20);
-  } catch (e) {}
+    radioStations = data
+      .filter(s => s.url && s.url.startsWith('https://'))
+      .filter(s => s.name && s.name.length > 0)
+      .slice(0, 30);
+    if (radioStations.length) {
+      radioIndex = 0;
+      if (radioOn) playRadioStation();
+    }
+  } catch (e) {
+    console.log('Radio fetch failed', e);
+  }
+}
+
+function showRadioInfo() {
+  if (!radioStations.length) {
+    radioInfoEl.textContent = 'Загрузка радио...';
+  } else {
+    const st = radioStations[radioIndex % radioStations.length];
+    radioInfoEl.textContent = `📻 ${st.name || 'Radio'}`;
+  }
+  radioInfoEl.style.opacity = '1';
+  clearTimeout(showRadioInfo._t);
+  showRadioInfo._t = setTimeout(() => { radioInfoEl.style.opacity = '0'; }, 2500);
 }
 
 function playRadioStation() {
@@ -444,6 +465,17 @@ function playRadioStation() {
   const st = radioStations[radioIndex % radioStations.length];
   radioEl.src = st.url;
   radioEl.play().catch(() => {});
+  showRadioInfo();
+}
+
+function nextRadioStation() {
+  if (!radioStations.length) {
+    fetchRadioStations().then(() => { if (radioOn) playRadioStation(); });
+    return;
+  }
+  radioIndex = (radioIndex + 1) % radioStations.length;
+  if (radioOn) playRadioStation();
+  else showRadioInfo();
 }
 
 function toggleRadio() {
@@ -461,11 +493,15 @@ function toggleRadio() {
 
 document.getElementById('radioBtn').addEventListener('click', toggleRadio);
 document.getElementById('radioBtn').addEventListener('touchstart', e => { e.preventDefault(); toggleRadio(); }, { passive:false });
-addEventListener('keydown', e => { if (e.code === 'KeyM') toggleRadio(); });
+document.getElementById('nextStationBtn').addEventListener('click', nextRadioStation);
+document.getElementById('nextStationBtn').addEventListener('touchstart', e => { e.preventDefault(); nextRadioStation(); }, { passive:false });
+addEventListener('keydown', e => {
+  if (e.code === 'KeyM') toggleRadio();
+  if (e.code === 'KeyN') nextRadioStation();
+});
 
 // ================= ГЕНЕРАЦИЯ ДОРОГИ =================
 function roadCenterAt(s) {
-  // s — расстояние вдоль дороги (метры)
   const x = Math.sin(s * 0.012) * 34 + Math.sin(s * 0.031) * 12 + Math.sin(s * 0.005) * 55;
   const y = Math.sin(s * 0.008) * 8 + Math.sin(s * 0.02) * 3 + 4;
   return { x, y };
@@ -479,8 +515,7 @@ function roadTangentAt(s) {
   return { x: dx / len, z: (2*e) / len, y: dy / len };
 }
 
-// Активные сегменты
-let roadSegments = []; // { s, mesh }
+let roadSegments = [];
 const roadGroup = new THREE.Group();
 scene.add(roadGroup);
 
@@ -503,18 +538,11 @@ function createSegment(s) {
   const yaw = Math.atan2(dirX, dirZ);
   const pitch = -Math.atan2(dirY, Math.hypot(dirX, dirZ));
 
-  // Асфальт
-  const road = new THREE.Mesh(segGeos.road, roadMat);
-  road.position.set(0, 0, 0);
-  road.receiveShadow = false;
-  g.add(road);
-
-  // Разметка
+  g.add(new THREE.Mesh(segGeos.road, roadMat));
   g.add(new THREE.Mesh(segGeos.center, lineMat));
   g.add(new THREE.Mesh(segGeos.left, lineMat));
   g.add(new THREE.Mesh(segGeos.right, lineMat));
 
-  // Фонарь каждые 3 сегмента
   if (Math.floor(s / SEG_LEN) % 3 === 0) {
     const side = (Math.floor(s / SEG_LEN) % 6 === 0) ? -1 : 1;
     const lx = side * (ROAD_W/2 + 1.2);
@@ -541,18 +569,15 @@ let roadBuiltStart = -BEHIND;
 let roadBuiltEnd = AHEAD;
 
 function updateRoad(carZ) {
-  // удаляем сегменты, которые остались далеко позади
   while (roadSegments.length && roadSegments[0].s < carZ - BEHIND - SEG_LEN) {
     const seg = roadSegments.shift();
     roadGroup.remove(seg.mesh);
   }
-  // добавляем впереди
   while (roadBuiltEnd < carZ + AHEAD) {
     const mesh = createSegment(roadBuiltEnd);
     roadSegments.push({ s: roadBuiltEnd, mesh });
     roadBuiltEnd += SEG_LEN;
   }
-  // если машина уехала назад — добавляем позади
   while (roadBuiltStart > carZ - BEHIND) {
     roadBuiltStart -= SEG_LEN;
     const mesh = createSegment(roadBuiltStart);
@@ -582,7 +607,7 @@ const cityMat = new THREE.PointsMaterial({ size: 2.2, vertexColors: true, transp
 const cityPoints = new THREE.Points(cityGeo, cityMat);
 cityGroup.add(cityPoints);
 
-// ================= ГОРЫ (склоны) =================
+// ================= ГОРЫ =================
 const mountainMat = new THREE.MeshStandardMaterial({ color: 0x0d1420, roughness: 1.0 });
 const mountainGeo = new THREE.ConeGeometry(80, 140, 6);
 const mountainCount = 40;
@@ -799,7 +824,6 @@ function updateCar(dt){
     new THREE.Vector3(carState.velocity.x, 0, carState.velocity.y), dt
   );
 
-  // ограничиваем по ширине дороги (отбойники)
   const centerAtNext = roadCenterAt(nextPos.z);
   const lateralOffset = nextPos.x - centerAtNext.x;
   const maxOff = ROAD_W/2 - 1.0;
@@ -811,7 +835,6 @@ function updateCar(dt){
 
   carState.pos.copy(nextPos);
 
-  // высота по дороге
   const centerNow = roadCenterAt(carState.pos.z);
   carState.y = centerNow.y;
 
@@ -833,9 +856,7 @@ function updateCar(dt){
     }
   }
 
-  // наклон кузова
-  const rollTarget = -carState.steer * Math.min(0.12, Math.abs(vLong)/100);
-  bodyMat.rotation.z = 0;
+  // УБРАНА СТРОКА bodyMat.rotation.z = 0; (bodyMat — материал, у него нет rotation)
 
   const reversing = vLong < -1;
   const braking = input.brake && vLong > 0.5;
@@ -853,7 +874,6 @@ function updateCar(dt){
   car.position.set(carState.pos.x, carState.y, carState.pos.z);
   car.rotation.y = carState.angle;
 
-  // направление по дороге (для камеры)
   const spd = carState.velocity.length();
   const drifting = (Math.abs(vLat) > 3) && spd > 6;
   if (drifting) {
@@ -897,12 +917,11 @@ function updateCar(dt){
     skidNoise.playbackRate.value = 0.8 + Math.min(1, spd/30) * 0.6;
   }
 
-  // обновляем дорогу и город
   updateRoad(carState.pos.z);
   cityGroup.position.set(carState.pos.x, carState.pos.y, carState.pos.z);
 }
 
-// ================= КАМЕРА (ближе, вид сзади сверху) =================
+// ================= КАМЕРА =================
 const camPos = new THREE.Vector3(0, 8, 12);
 const camLook = new THREE.Vector3(0, 1, 0);
 const camTemp = new THREE.Vector3();
@@ -914,7 +933,6 @@ function updateCamera(dt){
   const height = 6 + speedFactor * 2.5;
   const back = 10 + speedFactor * 4;
 
-  // направление по дороге (куда едем)
   const t = roadTangentAt(carState.pos.z);
   const dirAngle = Math.atan2(t.x, t.z);
 
