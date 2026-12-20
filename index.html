@@ -3,53 +3,65 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<title>Winter Drift</title>
+<title>Winter Drift: Night Lot</title>
 <style>
-  html, body { margin: 0; overflow: hidden; background: #070a12; touch-action: none; height: 100%; font-family: system-ui, sans-serif; color: #dbe7ff; }
+  html, body { margin: 0; overflow: hidden; background: #05070d; touch-action: none; height: 100%; font-family: system-ui, -apple-system, sans-serif; color: #e8f1ff; }
   canvas { display: block; }
   #hud { position: fixed; left: 12px; top: 12px; font-size: 13px; text-shadow: 0 0 8px #000; pointer-events: none; z-index: 10; }
   #speedo { position: fixed; left: 12px; bottom: 12px; font: 700 20px monospace; text-shadow: 0 0 8px #000; pointer-events: none; z-index: 10; }
   #combo { position: fixed; left: 50%; top: 18%; transform: translateX(-50%); font: 900 28px system-ui; color: #ffe28a; text-shadow: 0 0 12px #000; pointer-events: none; z-index: 10; opacity: 0; transition: opacity .2s; }
-  #error { position: fixed; left: 12px; right: 12px; top: 40px; color: #ff6b6b; font: 12px monospace; background: rgba(0,0,0,.7); padding: 8px; border-radius: 6px; display: none; z-index: 40; white-space: pre-wrap; }
+  #error { position: fixed; left: 12px; right: 12px; top: 40px; color: #ff6b6b; font: 12px monospace; background: rgba(0,0,0,.7); padding: 8px; border-radius: 6px; display: none; z-index: 60; white-space: pre-wrap; }
+
   .btn {
     position: fixed; z-index: 30; user-select: none; -webkit-user-select: none;
-    background: rgba(255,255,255,.16); border: 2px solid rgba(255,255,255,.45);
+    background: rgba(255,255,255,.14); border: 2px solid rgba(255,255,255,.45);
     color: #fff; font: 700 18px system-ui; display: flex; align-items: center; justify-content: center;
     border-radius: 50%; width: 78px; height: 78px; backdrop-filter: blur(6px);
     box-shadow: 0 0 12px rgba(0,0,0,.5); touch-action: none;
   }
   .btn:active { background: rgba(255,255,255,.35); }
-  #gas    { right: 20px; bottom: 120px; }
-  #brake  { right: 20px; bottom: 24px; }
-  #left   { left: 20px;  bottom: 120px; }
+  #left   { left: 20px;  bottom: 24px; }
   #right  { left: 116px; bottom: 24px; }
-  #hand   { right: 116px; bottom: 24px; width: 62px; height: 62px; font-size: 12px; }
+  #gas    { right: 20px;  bottom: 24px; }
+  #brake  { right: 116px; bottom: 24px; }
+  #hand   { right: 20px; bottom: 120px; width: 64px; height: 64px; font-size: 12px; }
   #menuBtn { right: 20px; top: 20px; width: 52px; height: 52px; font-size: 12px; }
   #reset  { right: 80px; top: 20px; width: 52px; height: 52px; font-size: 12px; }
+  #radioBtn { right: 140px; top: 20px; width: 52px; height: 52px; font-size: 16px; }
+  #camBtn  { right: 200px; top: 20px; width: 52px; height: 52px; font-size: 14px; }
 
   #overlay {
-    position: fixed; inset: 0; background: rgba(5,8,16,.92); z-index: 50;
-    display: flex; align-items: center; justify-content: center; flex-direction: column;
+    position: fixed; inset: 0; background: radial-gradient(circle at 50% 35%, rgba(15,25,45,.78), rgba(3,5,10,.96));
+    z-index: 50; display: flex; align-items: center; justify-content: center; flex-direction: column;
     gap: 14px; padding: 16px; box-sizing: border-box;
   }
   #overlay.hidden { display: none; }
   .panel {
-    width: 100%; max-width: 420px; background: #101726; border: 1px solid #2a3a5a;
-    border-radius: 14px; padding: 18px; box-sizing: border-box;
+    width: 100%; max-width: 440px; background: rgba(14,22,38,.9); border: 1px solid #2c4068;
+    border-radius: 18px; padding: 20px; box-sizing: border-box;
+    box-shadow: 0 18px 50px rgba(0,0,0,.7), 0 0 0 1px rgba(120,170,255,.1) inset;
   }
-  .panel h1 { margin: 0 0 10px; font-size: 20px; }
-  .panel h2 { margin: 14px 0 8px; font-size: 15px; color: #9fb7e0; }
+  .title {
+    font-size: 28px; font-weight: 900; letter-spacing: 1px; line-height: 1.05; margin: 0 0 4px;
+    background: linear-gradient(90deg, #fff, #8fc4ff 60%, #4f9dff);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    text-shadow: 0 0 22px rgba(80,160,255,.35);
+  }
+  .subtitle { font-size: 12px; color: #8fa8cf; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 14px; }
+  .panel h2 { margin: 12px 0 6px; font-size: 13px; color: #9fb7e0; font-weight: 600; }
   input, select {
-    width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid #334a70;
-    background: #0b1220; color: #e6efff; font-size: 16px; box-sizing: border-box; margin-bottom: 10px;
+    width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid #334a70;
+    background: #0b1220; color: #e6efff; font-size: 16px; box-sizing: border-box; margin-bottom: 6px;
   }
   button {
-    width: 100%; padding: 12px; border-radius: 10px; border: 0; font-weight: 700; font-size: 16px;
-    background: #3a7bff; color: #fff; margin-top: 6px;
+    width: 100%; padding: 13px; border-radius: 10px; border: 0; font-weight: 800; font-size: 16px;
+    background: linear-gradient(90deg, #2d6bff, #4f9dff); color: #fff; margin-top: 8px;
+    box-shadow: 0 6px 20px rgba(45,107,255,.35);
   }
-  button.sec { background: #263a5c; }
+  button.sec { background: #223452; box-shadow: none; }
   .row { display: flex; justify-content: space-between; font-size: 13px; padding: 4px 0; border-bottom: 1px solid #1e2b44; }
   .row:last-child { border: 0; }
+  .badge { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: rgba(80,160,255,.18); color: #9fc6ff; border: 1px solid rgba(80,160,255,.3); }
 </style>
 </head>
 <body>
@@ -65,6 +77,8 @@
 <div class="btn" id="hand">РУЧ</div>
 <div class="btn" id="menuBtn">☰</div>
 <div class="btn" id="reset">R</div>
+<div class="btn" id="radioBtn">📻</div>
+<div class="btn" id="camBtn">👁</div>
 
 <div id="overlay">
   <div class="panel" id="panel"></div>
@@ -90,7 +104,7 @@ window.addEventListener('unhandledrejection', e => {
 <script type="module">
 import * as THREE from 'three';
 
-// ================= UI / RATING / SETTINGS =================
+// ================= SETTINGS =================
 const LS_NAME = 'wd_name';
 const LS_SCORES = 'wd_scores';
 const LS_SCORE = 'wd_my_score';
@@ -107,6 +121,8 @@ let playerName = localStorage.getItem(LS_NAME) || '';
 let myScore = Number(localStorage.getItem(LS_SCORE) || 0);
 let carColor = localStorage.getItem(LS_COLOR) || '#d41818';
 let quality = localStorage.getItem(LS_QUALITY) || 'medium';
+let firstPerson = false;
+let radioOn = false;
 
 const QUALITY_PRESETS = {
   low:    { snow: 600,  pixelRatio: 1.0,  lodChunks: 1 },
@@ -127,8 +143,9 @@ function submitScore(name, score) {
 
 function showMainMenu() {
   panel.innerHTML = `
-    <h1>❄️ Winter Drift</h1>
-    <div>Ночная парковка · дрифт · снег</div>
+    <div class="title">WINTER DRIFT<br>NIGHT LOT</div>
+    <div class="subtitle">Ночная парковка · дрифт · снег</div>
+    <span class="badge">Локальный рейтинг</span>
     <h2>Имя игрока</h2>
     <input id="nameInput" maxlength="16" placeholder="Введи ник" value="${playerName.replace(/"/g,'&quot;')}" />
     <h2>Цвет машины</h2>
@@ -160,9 +177,10 @@ function showMainMenu() {
     localStorage.setItem(LS_COLOR, carColor);
     localStorage.setItem(LS_QUALITY, quality);
     applyQuality();
-    if (body && body.material) body.material.color.set(carColor);
+    if (bodyMat) bodyMat.color.set(carColor);
     overlay.classList.add('hidden');
     resetCar();
+    initAudio();
   };
   document.getElementById('scoresBtn').onclick = showScores;
 }
@@ -171,7 +189,8 @@ function showScores() {
   const all = loadScores();
   const entries = Object.entries(all).sort((a,b) => b[1]-a[1]).slice(0, 10);
   panel.innerHTML = `
-    <h1>🏆 Лидеры</h1>
+    <div class="title">LEADERBOARD</div>
+    <div class="subtitle">Лучшие дрифтеры ночной парковки</div>
     ${entries.length ? entries.map(([n,s],i)=>`<div class="row"><span>${i+1}. ${n}</span><b>${s}</b></div>`).join('') : '<div>Пока пусто</div>'}
     <button id="backBtn">Назад</button>
   `;
@@ -180,9 +199,9 @@ function showScores() {
 
 function showPause() {
   panel.innerHTML = `
-    <h1>Пауза</h1>
-    <div>Игрок: <b>${playerName || 'гость'}</b></div>
-    <div>Очки: <b>${Math.floor(myScore)}</b></div>
+    <div class="title">PAUSED</div>
+    <div class="subtitle">Игрок: ${playerName || 'гость'}</div>
+    <div class="row"><span>Очки</span><b>${Math.floor(myScore)}</b></div>
     <button id="resumeBtn">Продолжить</button>
     <button id="menuBtn2" class="sec">В главное меню</button>
   `;
@@ -198,16 +217,16 @@ if (!playerName) showMainMenu(); else overlay.classList.add('hidden');
 
 // ================= THREE =================
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x070a12);
-scene.fog = new THREE.FogExp2(0x070a12, 0.0075);
+scene.background = new THREE.Color(0x060912);
+scene.fog = new THREE.FogExp2(0x060912, 0.007);
 
-const camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.1, 500);
+const camera = new THREE.PerspectiveCamera(58, innerWidth/innerHeight, 0.1, 500);
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setSize(innerWidth, innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
 renderer.shadowMap.enabled = false;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.35;
+renderer.toneMappingExposure = 1.4;
 document.body.appendChild(renderer.domElement);
 
 scene.add(new THREE.HemisphereLight(0x7f96c4, 0x1c2030, 1.5));
@@ -217,7 +236,7 @@ scene.add(moon);
 
 const ground = new THREE.Mesh(
   new THREE.PlaneGeometry(600, 600),
-  new THREE.MeshStandardMaterial({ color: 0x353a46, roughness: 0.92 })
+  new THREE.MeshStandardMaterial({ color: 0x2f3440, roughness: 0.92 })
 );
 ground.rotation.x = -Math.PI/2;
 scene.add(ground);
@@ -263,44 +282,10 @@ function makeIceTexture() {
   ctx.fillStyle = g; ctx.fillRect(0,0,64,64);
   return new THREE.CanvasTexture(c);
 }
-function makeBillboardTexture(text, bg='#101a2e', fg='#ffd86b') {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 128;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = bg; ctx.fillRect(0,0,256,128);
-  ctx.strokeStyle = fg; ctx.lineWidth = 4; ctx.strokeRect(6,6,244,116);
-  ctx.fillStyle = fg;
-  ctx.font = 'bold 20px system-ui, sans-serif';
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  const words = text.split(' ');
-  const lines = [];
-  let line = '';
-  for (const w of words) {
-    if ((line + ' ' + w).length > 18) { lines.push(line.trim()); line = w; }
-    else line += ' ' + w;
-  }
-  if (line.trim()) lines.push(line.trim());
-  const lh = 24;
-  const startY = 64 - (lines.length - 1) * lh / 2;
-  lines.forEach((ln, i) => ctx.fillText(ln, 128, startY + i * lh));
-  return new THREE.CanvasTexture(c);
-}
 const snowTex = makeSnowflakeTexture();
 const glowTex = makeGlowTexture();
 const dirtTex = makeDirtTexture();
 const iceTex  = makeIceTexture();
-
-const billboardTexts = [
-  'ТЦ «Северный» — парковка всегда рядом',
-  'Зимняя резина — залог дрифта',
-  'Не паркуйся как мудак',
-  'Снег идёт — скидки идут',
-  'Машина не тележка — ставь ровно',
-  'Дрифт — это не преступление. Почти',
-  'Осторожно, лёд!',
-  'Купил снег — продай сцепление',
-  'Парковка бесплатная. Совесть — тоже',
-  'Здесь был Вася. И его дрифт'
-];
 
 // ================= ПАРКОВКА =================
 const SPOT_W = 2.5, SPOT_L = 5.3, SPOTS_PER_ROW = 8;
@@ -312,69 +297,196 @@ const CHUNK_LEN = BLOCK_LEN*2;
 const CHUNK_GRID = 2;
 const MAX_CHUNKS = (CHUNK_GRID*2+1)**2;
 const MAX_LINES = MAX_CHUNKS * 2 * 2 * (SPOTS_PER_ROW+1);
-const MAX_CURBS = MAX_CHUNKS * 2 * 2;
 const MAX_LAMPS = MAX_CHUNKS * 2 * 3;
 const MAX_CARS  = MAX_CHUNKS;
-const MAX_SNOWBANKS = Math.ceil(MAX_CHUNKS / 2);
-const MAX_FENCES = MAX_CHUNKS;
-const MAX_BINS  = MAX_CHUNKS;
-const MAX_SIGNS = MAX_CHUNKS;
-const MAX_BILLBOARDS = MAX_CHUNKS * 2;
 const MAX_DIRT  = MAX_CHUNKS * 2;
 const MAX_ICE   = MAX_CHUNKS * 2;
+const MAX_RAMPS = MAX_CHUNKS;
 
 function makeInstanced(geo, mat, count) {
   const m = new THREE.InstancedMesh(geo, mat, count);
   m.frustumCulled = false; m.count = 0; scene.add(m); return m;
 }
 
-const lineMat = new THREE.MeshBasicMaterial({ color: 0xf0f4ff });
-const curbMat = new THREE.MeshStandardMaterial({ color: 0x7a808c, roughness: 0.85 });
-const poleMat = new THREE.MeshStandardMaterial({ color: 0x2a2e36, roughness: 0.5, metalness: 0.4 });
+const lineMat = new THREE.MeshBasicMaterial({ color: 0xf2f6ff });
+const poleMat = new THREE.MeshStandardMaterial({ color: 0x1f232a, roughness: 0.5, metalness: 0.4 });
 const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfff6cc });
 const poolMat = new THREE.MeshBasicMaterial({ map: glowTex, color: 0xffe9a8, transparent: true, opacity: 0.9, depthWrite: false });
 const dirtMat = new THREE.MeshBasicMaterial({ map: dirtTex, transparent: true, opacity: 0.85, depthWrite: false });
 const iceMat  = new THREE.MeshBasicMaterial({ map: iceTex, transparent: true, opacity: 0.75, depthWrite: false });
-const snowBankMat = new THREE.MeshStandardMaterial({ color: 0xe8eefc, roughness: 0.9 });
-const fenceMat = new THREE.MeshStandardMaterial({ color: 0x6a7080, roughness: 0.7 });
-const binMat = new THREE.MeshStandardMaterial({ color: 0x2a6a2a, roughness: 0.7 });
-const signMat = new THREE.MeshBasicMaterial({ color: 0x2a6a2a });
+const rampMat = new THREE.MeshStandardMaterial({ color: 0x3a3f48, roughness: 0.7, metalness: 0.5 });
 
 const lineGeoH = new THREE.BoxGeometry(ROW_W, 0.02, 0.12);
 const lineGeoV = new THREE.BoxGeometry(0.12, 0.02, SPOT_L);
-const curbGeo  = new THREE.BoxGeometry(0.35, 0.25, CHUNK_LEN);
-const poleGeo  = new THREE.CylinderGeometry(0.18, 0.24, 9.5, 8);
-const bulbGeo  = new THREE.SphereGeometry(0.42, 8, 8);
-const poolGeo  = new THREE.CircleGeometry(6.5, 24);
+const poleGeo  = new THREE.CylinderGeometry(0.2, 0.28, 10, 8);
+const bulbGeo  = new THREE.SphereGeometry(0.5, 8, 8);
+const poolGeo  = new THREE.CircleGeometry(7, 24);
 const dirtGeo  = new THREE.CircleGeometry(1.6, 12);
 const iceGeo   = new THREE.CircleGeometry(2.0, 16);
-const snowBankGeo = new THREE.SphereGeometry(1.0, 8, 6);
-const fenceGeo = new THREE.BoxGeometry(3.0, 0.8, 0.12);
-const binGeo   = new THREE.BoxGeometry(0.8, 1.0, 0.8);
-const billboardGeo = new THREE.BoxGeometry(5.0, 2.5, 0.15);
-const signGeo  = new THREE.BoxGeometry(0.8, 0.8, 0.08);
+const rampGeo  = new THREE.BoxGeometry(3.0, 0.9, 4.5);
 
 const linesH = makeInstanced(lineGeoH, lineMat, MAX_LINES);
 const linesV = makeInstanced(lineGeoV, lineMat, MAX_LINES);
-const curbs  = makeInstanced(curbGeo,  curbMat, MAX_CURBS);
 const poles  = makeInstanced(poleGeo,  poleMat, MAX_LAMPS);
 const bulbs  = makeInstanced(bulbGeo,  bulbMat, MAX_LAMPS);
 const pools  = makeInstanced(poolGeo,  poolMat, MAX_LAMPS);
 const dirts  = makeInstanced(dirtGeo,  dirtMat, MAX_DIRT);
 const ices   = makeInstanced(iceGeo,   iceMat,  MAX_ICE);
-const snowBanks = makeInstanced(snowBankGeo, snowBankMat, MAX_SNOWBANKS);
-const fences = makeInstanced(fenceGeo, fenceMat, MAX_FENCES);
-const bins   = makeInstanced(binGeo,   binMat, MAX_BINS);
-const signs  = makeInstanced(signGeo,  signMat, MAX_SIGNS);
+const ramps  = makeInstanced(rampGeo,  rampMat, MAX_RAMPS);
 
-const billboardMeshes = new Map();
-const billboardTextures = billboardTexts.map(t => makeBillboardTexture(t));
+// ================= МОДЕЛЬ МАШИНЫ =================
+function buildCarModel(color, isPlayer = false) {
+  const g = new THREE.Group();
+  const bodyMat = new THREE.MeshStandardMaterial({ color, roughness: 0.35, metalness: 0.55 });
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0x0a0e16, roughness: 0.2, metalness: 0.8 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.7 });
 
-const carBodyGeo = new THREE.BoxGeometry(1.9, 0.75, 4.2);
-const carMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 });
-const parkedCars = makeInstanced(carBodyGeo, carMat, MAX_CARS);
+  const lower = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.45, 4.3), bodyMat);
+  lower.position.y = 0.55; g.add(lower);
+  const hood = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.18, 1.3), bodyMat);
+  hood.position.set(0, 0.85, 1.45); g.add(hood);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.12, 1.6), bodyMat);
+  roof.position.set(0, 1.35, -0.25); g.add(roof);
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.55, 2.0), glassMat);
+  cabin.position.set(0, 1.05, -0.2); g.add(cabin);
+  const trunk = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.2, 0.9), bodyMat);
+  trunk.position.set(0, 0.95, -1.75); g.add(trunk);
+  const fb = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.22, 0.25), darkMat);
+  fb.position.set(0, 0.45, 2.2); g.add(fb);
+  const rb = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.22, 0.25), darkMat);
+  rb.position.set(0, 0.45, -2.2); g.add(rb);
+  const sp = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.08, 0.4), bodyMat);
+  sp.position.set(0, 1.35, -1.9); g.add(sp);
+
+  const wheelMat = new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: 0.8 });
+  const rimMat = new THREE.MeshStandardMaterial({ color: 0xaaaaaa, roughness: 0.4, metalness: 0.8 });
+  const wheelPos = [[-0.95,0.4,1.4],[0.95,0.4,1.4],[-0.95,0.4,-1.4],[0.95,0.4,-1.4]];
+  const wheels = [];
+  for (let i=0;i<4;i++){
+    const wg = new THREE.Group();
+    const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.42,0.42,0.32,12), wheelMat);
+    tire.rotation.z = Math.PI/2; wg.add(tire);
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.24,0.24,0.34,12), rimMat);
+    rim.rotation.z = Math.PI/2; wg.add(rim);
+    wg.position.set(wheelPos[i][0], wheelPos[i][1], wheelPos[i][2]);
+    g.add(wg); wheels.push(wg);
+  }
+
+  const lights = { head: [], tail: [], reverse: [], tailGlow: null };
+  if (isPlayer) {
+    const headMat = new THREE.MeshBasicMaterial({ color: 0xfff6cc });
+    for (const x of [-0.6,0.6]) {
+      const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.35,0.16,0.08), headMat);
+      lamp.position.set(x,0.85,2.16); g.add(lamp);
+      lights.head.push(lamp);
+    }
+    const tailMat = new THREE.MeshBasicMaterial({ color: 0xff2a2a });
+    for (const x of [-0.65,0.65]) {
+      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.35,0.18,0.08), tailMat);
+      tail.position.set(x,0.85,-2.16); g.add(tail);
+      lights.tail.push(tail);
+    }
+    const revMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
+    for (const x of [-0.25,0.25]) {
+      const rev = new THREE.Mesh(new THREE.BoxGeometry(0.18,0.12,0.06), revMat);
+      rev.position.set(x,0.85,-2.17); g.add(rev);
+      lights.reverse.push(rev);
+    }
+    const tg = new THREE.PointLight(0xff2200, 12, 9, 2);
+    tg.position.set(0, 0.9, -2.5);
+    g.add(tg);
+    lights.tailGlow = tg;
+  }
+  return { group: g, wheels, bodyMat, lights };
+}
+
+// ================= ИГРОВАЯ МАШИНА =================
+const playerCar = buildCarModel(new THREE.Color(carColor), true);
+const car = playerCar.group;
+const wheels = playerCar.wheels;
+const bodyMat = playerCar.bodyMat;
+const carLights = playerCar.lights;
+scene.add(car);
+
+const spot = new THREE.SpotLight(0xfff2cc, 90, 60, Math.PI/4.2, 0.6, 1.3);
+spot.position.set(0, 0.95, 2.2);
+const spotTarget = new THREE.Object3D();
+spotTarget.position.set(0, 0.2, 18);
+car.add(spotTarget);
+spot.target = spotTarget;
+car.add(spot);
+
+const tailGlow = carLights.tailGlow;
+
+// ================= САЛОН (для вида от первого лица) =================
+const interiorGroup = new THREE.Group();
+interiorGroup.visible = false;
+car.add(interiorGroup);
+
+const dashMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1e, roughness: 0.7, metalness: 0.2 });
+const trimMat = new THREE.MeshStandardMaterial({ color: 0x2a2a30, roughness: 0.5, metalness: 0.3 });
+const gaugeMat = new THREE.MeshBasicMaterial({ color: 0x222222 });
+const gaugeBgMat = new THREE.MeshBasicMaterial({ color: 0x0a0a0a });
+const needleMat = new THREE.MeshBasicMaterial({ color: 0xffaa22 });
+const radioMat = new THREE.MeshStandardMaterial({ color: 0x101010, roughness: 0.4 });
+const radioGlowMat = new THREE.MeshBasicMaterial({ color: 0x33aaff });
+const knobMat = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.5 });
+
+// Торпедо
+const dash = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.35, 0.6), dashMat);
+dash.position.set(0, 0.95, 0.85); interiorGroup.add(dash);
+// Центральная консоль
+const consoleBox = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.5, 0.35), trimMat);
+consoleBox.position.set(0, 0.75, 0.55); interiorGroup.add(consoleBox);
+
+// Приборная панель (за рулём)
+const cluster = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.22, 0.08), gaugeBgMat);
+cluster.position.set(-0.45, 1.12, 1.02); interiorGroup.add(cluster);
+const gaugeNeedle = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.16, 0.02), needleMat);
+gaugeNeedle.position.set(-0.45, 1.12, 1.08); interiorGroup.add(gaugeNeedle);
+
+// Магнитола с подсветкой
+const radio = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.12, 0.06), radioMat);
+radio.position.set(0, 0.85, 0.98); interiorGroup.add(radio);
+const radioDisplay = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.05, 0.01), radioGlowMat);
+radioDisplay.position.set(0, 0.85, 1.01); interiorGroup.add(radioDisplay);
+
+// Ручка КПП
+const gearStick = new THREE.Group();
+const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.025, 0.3, 8), knobMat);
+stick.position.y = 0.15; gearStick.add(stick);
+const knob = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 10), radioMat);
+knob.position.y = 0.32; gearStick.add(knob);
+gearStick.position.set(0, 0.55, 0.35); interiorGroup.add(gearStick);
+
+// Руль
+const steeringGroup = new THREE.Group();
+const wheelRim = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.025, 8, 24), knobMat);
+wheelRim.rotation.x = Math.PI/2; steeringGroup.add(wheelRim);
+const wheelSpokeH = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.025, 0.025), knobMat);
+steeringGroup.add(wheelSpokeH);
+const wheelSpokeV = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.025, 0.18), knobMat);
+steeringGroup.add(wheelSpokeV);
+steeringGroup.position.set(-0.45, 0.95, 0.95);
+steeringGroup.rotation.x = -0.35;
+interiorGroup.add(steeringGroup);
+
+// Точка камеры от первого лица
+const fpCamPos = new THREE.Vector3(-0.45, 1.15, 0.55);
+
+// ================= ПРИПАРКОВАННЫЕ МАШИНЫ =================
 const parkedColors = [0x8a8f2a, 0x2a3f8a, 0x8a2a2a, 0x2a8a3f, 0x8a8a8a, 0x7a6a2a, 0x4a2a7a];
-parkedCars.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX_CARS*3), 3);
+const parkedBodyGeo = new THREE.BoxGeometry(1.9, 0.45, 4.3);
+const parkedCabinGeo = new THREE.BoxGeometry(1.6, 0.55, 2.0);
+const parkedWheelGeo = new THREE.CylinderGeometry(0.42,0.42,0.32,10);
+const parkedMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5, metalness: 0.4 });
+const parkedCabinMat = new THREE.MeshStandardMaterial({ color: 0x0a0e16, roughness: 0.2, metalness: 0.8 });
+const parkedWheelMat = new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: 0.8 });
+
+const parkedBodies = makeInstanced(parkedBodyGeo, parkedMat, MAX_CARS);
+const parkedCabins = makeInstanced(parkedCabinGeo, parkedCabinMat, MAX_CARS);
+const parkedWheels = makeInstanced(parkedWheelGeo, parkedWheelMat, MAX_CARS * 4);
+parkedBodies.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX_CARS*3), 3);
 
 const dummy = new THREE.Object3D();
 const colorTmp = new THREE.Color();
@@ -382,7 +494,7 @@ let obstacles = [];
 
 function resetInstances() {
   obstacles = [];
-  linesH.count = linesV.count = curbs.count = poles.count = bulbs.count = pools.count = parkedCars.count = dirts.count = ices.count = snowBanks.count = fences.count = bins.count = signs.count = 0;
+  linesH.count = linesV.count = poles.count = bulbs.count = pools.count = parkedBodies.count = parkedCabins.count = parkedWheels.count = dirts.count = ices.count = ramps.count = 0;
 }
 function pushInst(mesh, x,y,z, ry=0, sx=1,sy=1,sz=1) {
   dummy.position.set(x,y,z);
@@ -413,89 +525,75 @@ function pushFlat(mesh, x, z, scale, rot=0) {
   mesh.instanceMatrix.needsUpdate = true;
   return idx;
 }
+function pushParkedCar(x, z, colorHex, rotY) {
+  const bIdx = pushInst(parkedBodies, x, 0.55, z, rotY);
+  colorTmp.setHex(colorHex);
+  parkedBodies.setColorAt(bIdx, colorTmp);
+  parkedBodies.instanceColor.needsUpdate = true;
 
-// ================= МАШИНА =================
-const car = new THREE.Group();
-const body = new THREE.Mesh(
-  new THREE.BoxGeometry(1.9, 0.45, 4.3),
-  new THREE.MeshStandardMaterial({ color: new THREE.Color(carColor), roughness: 0.32, metalness: 0.6 })
-);
-body.position.y = 0.55; car.add(body);
-const hood = new THREE.Mesh(
-  new THREE.BoxGeometry(1.7, 0.18, 1.3),
-  body.material
-);
-hood.position.set(0, 0.85, 1.45); car.add(hood);
-const roof = new THREE.Mesh(
-  new THREE.BoxGeometry(1.5, 0.12, 1.6),
-  body.material
-);
-roof.position.set(0, 1.35, -0.25); car.add(roof);
-const glassMat = new THREE.MeshStandardMaterial({ color: 0x0a0e16, roughness: 0.2, metalness: 0.8 });
-const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.55, 2.0), glassMat);
-cabin.position.set(0, 1.05, -0.2); car.add(cabin);
-const trunk = new THREE.Mesh(
-  new THREE.BoxGeometry(1.75, 0.2, 0.9),
-  body.material
-);
-trunk.position.set(0, 0.95, -1.75); car.add(trunk);
-const frontBumper = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.22, 0.25), new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.7 }));
-frontBumper.position.set(0, 0.45, 2.2); car.add(frontBumper);
-const rearBumper = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.22, 0.25), new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.7 }));
-rearBumper.position.set(0, 0.45, -2.2); car.add(rearBumper);
-const spoiler = new THREE.Mesh(
-  new THREE.BoxGeometry(1.6, 0.08, 0.4),
-  body.material
-);
-spoiler.position.set(0, 1.35, -1.9); car.add(spoiler);
+  dummy.position.set(x, 1.05, z);
+  dummy.rotation.set(0, rotY, 0);
+  dummy.scale.set(1,1,1);
+  dummy.updateMatrix();
+  const cIdx = parkedCabins.count++;
+  parkedCabins.setMatrixAt(cIdx, dummy.matrix);
+  parkedCabins.instanceMatrix.needsUpdate = true;
 
-const wheels = [];
-const wheelMat = new THREE.MeshStandardMaterial({ color: 0x0a0a0a, roughness: 0.8 });
-const rimMat = new THREE.MeshStandardMaterial({ color: 0xaaaaaa, roughness: 0.4, metalness: 0.8 });
-const wheelPos = [[-0.95,0.4,1.4],[0.95,0.4,1.4],[-0.95,0.4,-1.4],[0.95,0.4,-1.4]];
-for (let i=0;i<4;i++){
-  const wg = new THREE.Group();
-  const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.42,0.42,0.32,12), wheelMat);
-  tire.rotation.z = Math.PI/2; wg.add(tire);
-  const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.24,0.24,0.34,12), rimMat);
-  rim.rotation.z = Math.PI/2; wg.add(rim);
-  wg.position.set(wheelPos[i][0], wheelPos[i][1], wheelPos[i][2]);
-  car.add(wg);
-  wheels.push(wg);
+  const s = Math.sin(rotY), c = Math.cos(rotY);
+  const localWheels = [[-0.95,0.4,1.4],[0.95,0.4,1.4],[-0.95,0.4,-1.4],[0.95,0.4,-1.4]];
+  for (const [lx,ly,lz] of localWheels) {
+    const wx = x + c*lx + s*lz;
+    const wz = z - s*lx + c*lz;
+    dummy.position.set(wx, ly, wz);
+    dummy.rotation.set(0, rotY, Math.PI/2);
+    dummy.updateMatrix();
+    const wIdx = parkedWheels.count++;
+    parkedWheels.setMatrixAt(wIdx, dummy.matrix);
+  }
+  parkedWheels.instanceMatrix.needsUpdate = true;
+  obstacles.push({ x, z, r: 2.2 });
 }
 
-const headMat = new THREE.MeshBasicMaterial({ color: 0xfff6cc });
-for (const x of [-0.6,0.6]) {
-  const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.35,0.16,0.08), headMat);
-  lamp.position.set(x,0.85,2.16); car.add(lamp);
-}
-const spot = new THREE.SpotLight(0xfff2cc, 90, 60, Math.PI/4.2, 0.6, 1.3);
-spot.position.set(0, 0.95, 2.2);
-const spotTarget = new THREE.Object3D();
-spotTarget.position.set(0, 0.2, 18);
-car.add(spotTarget);
-spot.target = spotTarget;
-car.add(spot);
-
-const tailMat = new THREE.MeshBasicMaterial({ color: 0xff2a2a });
-const tails = [];
-for (const x of [-0.65,0.65]) {
-  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.35,0.18,0.08), tailMat);
-  tail.position.set(x,0.85,-2.16); car.add(tail); tails.push(tail);
-}
-const tailGlow = new THREE.PointLight(0xff2200, 12, 9, 2);
-tailGlow.position.set(0, 0.9, -2.5);
-car.add(tailGlow);
-
-scene.add(car);
-
-// ================= ЗВУК ШИН =================
+// ================= ЗВУК (МОТОР + ШИНЫ + РАДИО) =================
 let audioCtx = null;
-let skidNoise = null;
-let skidGain = null;
+let engineOsc = null, engineOsc2 = null, engineGain = null, engineFilter = null;
+let skidNoise = null, skidGain = null;
+let engineRunning = false;
+
+let radioGain = null;
+let radioTimer = null;
+
 function initAudio() {
   if (audioCtx) return;
-  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  try {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  } catch { return; }
+
+  engineOsc = audioCtx.createOscillator();
+  engineOsc.type = 'sawtooth';
+  engineOsc.frequency.value = 60;
+
+  engineOsc2 = audioCtx.createOscillator();
+  engineOsc2.type = 'square';
+  engineOsc2.frequency.value = 30;
+
+  engineFilter = audioCtx.createBiquadFilter();
+  engineFilter.type = 'lowpass';
+  engineFilter.frequency.value = 600;
+  engineFilter.Q.value = 3;
+
+  engineGain = audioCtx.createGain();
+  engineGain.gain.value = 0;
+
+  engineOsc.connect(engineFilter);
+  engineOsc2.connect(engineFilter);
+  engineFilter.connect(engineGain);
+  engineGain.connect(audioCtx.destination);
+
+  engineOsc.start();
+  engineOsc2.start();
+  engineRunning = true;
+
   const bufferSize = audioCtx.sampleRate * 2;
   const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
   const data = buffer.getChannelData(0);
@@ -509,9 +607,83 @@ function initAudio() {
   skidGain.gain.value = 0;
   skidNoise.connect(filter).connect(skidGain).connect(audioCtx.destination);
   skidNoise.start();
+
+  // Радио: простой чилловый бас/арпеджио
+  radioGain = audioCtx.createGain();
+  radioGain.gain.value = 0;
+  radioGain.connect(audioCtx.destination);
+
+  startRadioLoop();
 }
 document.getElementById('gas').addEventListener('touchstart', initAudio, { once: true });
 document.getElementById('gas').addEventListener('mousedown', initAudio, { once: true });
+
+let radioStep = 0;
+function startRadioLoop() {
+  if (radioTimer) return;
+  radioTimer = setInterval(() => {
+    if (!radioOn || !audioCtx || !radioGain) return;
+    const t = audioCtx.currentTime;
+    const notes = [55, 65.4, 73.4, 82.4, 98, 110, 130.8, 146.8];
+    const f = notes[radioStep % notes.length];
+    const osc = audioCtx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.value = f;
+    const g = audioCtx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.22, t + 0.05);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
+    osc.connect(g).connect(radioGain);
+    osc.start(t); osc.stop(t + 0.65);
+
+    if (radioStep % 4 === 0) {
+      const k = audioCtx.createOscillator();
+      k.type = 'sine';
+      k.frequency.value = f * 0.5;
+      const kg = audioCtx.createGain();
+      kg.gain.setValueAtTime(0.0001, t);
+      kg.gain.exponentialRampToValueAtTime(0.25, t + 0.03);
+      kg.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
+      k.connect(kg).connect(radioGain);
+      k.start(t); k.stop(t + 0.95);
+    }
+    radioStep++;
+  }, 400);
+}
+
+function toggleRadio() {
+  initAudio();
+  if (!audioCtx) return;
+  radioOn = !radioOn;
+  if (radioGain) {
+    radioGain.gain.cancelScheduledValues(audioCtx.currentTime);
+    radioGain.gain.linearRampToValueAtTime(radioOn ? 0.5 : 0, audioCtx.currentTime + 0.15);
+  }
+  document.getElementById('radioBtn').style.background = radioOn ? 'rgba(80,200,255,.4)' : 'rgba(255,255,255,.14)';
+}
+
+function toggleCamera() {
+  firstPerson = !firstPerson;
+  interiorGroup.visible = firstPerson;
+  document.getElementById('camBtn').style.background = firstPerson ? 'rgba(80,200,255,.4)' : 'rgba(255,255,255,.14)';
+  if (firstPerson) {
+    // прячем кузов, чтобы не мешал
+    car.children.forEach((c, idx) => {
+      if (c !== interiorGroup && c !== spot && c !== spotTarget) c.visible = false;
+    });
+  } else {
+    car.children.forEach((c) => { c.visible = true; });
+  }
+}
+
+document.getElementById('radioBtn').addEventListener('click', toggleRadio);
+document.getElementById('radioBtn').addEventListener('touchstart', e => { e.preventDefault(); toggleRadio(); }, { passive:false });
+document.getElementById('camBtn').addEventListener('click', toggleCamera);
+document.getElementById('camBtn').addEventListener('touchstart', e => { e.preventDefault(); toggleCamera(); }, { passive:false });
+addEventListener('keydown', e => {
+  if (e.code === 'KeyM') toggleRadio();
+  if (e.code === 'KeyC') toggleCamera();
+});
 
 // ================= СОСТОЯНИЕ =================
 const carState = {
@@ -519,7 +691,10 @@ const carState = {
   angle: 0,
   velocity: new THREE.Vector2(0,0),
   steer: 0,
-  prevWheels: [null,null,null,null]
+  prevWheels: [null,null,null,null],
+  y: 0,
+  vy: 0,
+  wheelSpin: 0
 };
 
 function findSpawnPoint() {
@@ -558,8 +733,11 @@ function resetCar() {
   carState.velocity.set(0, 0);
   carState.steer = 0;
   carState.prevWheels = [null, null, null, null];
+  carState.y = 0; carState.vy = 0;
+  carState.wheelSpin = 0;
   myScore = 0;
   localStorage.setItem(LS_SCORE, '0');
+  combo = 0;
 }
 
 // ================= УПРАВЛЕНИЕ =================
@@ -626,7 +804,7 @@ function updateSkids(){
   const s=Math.sin(carState.angle), c=Math.cos(carState.angle);
   const vLat = carState.velocity.x*c - carState.velocity.y*s;
   const drifting = input.hand || Math.abs(vLat)>1.5 || Math.abs(carState.steer)>0.5;
-  if (speed<2 || !drifting) { carState.prevWheels=[null,null,null,null]; return; }
+  if (speed<2 || !drifting || carState.y > 0.3) { carState.prevWheels=[null,null,null,null]; return; }
   for (let i=0;i<4;i++){
     const wp = wheelWorld(wheelLocals[i][0], wheelLocals[i][1]);
     const prev = carState.prevWheels[i];
@@ -703,7 +881,6 @@ function buildChunk(ix,iz){
   const hash = chunkHash(ix,iz);
   const distanceChunk = Math.hypot(ix - Math.floor(carState.pos.x/CHUNK_LEN), iz - Math.floor(carState.pos.z/CHUNK_LEN));
   const detailed = distanceChunk <= QUALITY_PRESETS[quality].lodChunks;
-  const key = chunkKey(ix,iz);
 
   for (let b=0;b<2;b++){
     const zStart = baseZ + b*BLOCK_LEN;
@@ -712,30 +889,22 @@ function buildChunk(ix,iz){
     for (let r=0;r<2;r++){
       const z0 = rowZ[r];
       const lIdxH = pushInst(linesH, baseX, 0.02, z0+0.06);
-      colorTmp.setHSL(0, 0, 0.85 + Math.random()*0.15);
+      colorTmp.setHSL(0, 0, 0.9);
       linesH.setColorAt(lIdxH, colorTmp);
-
       for (let i=0;i<=SPOTS_PER_ROW;i++){
         const lx = baseX - HALF_ROW + i*SPOT_W;
         const lIdxV = pushInst(linesV, lx, 0.02, z0 + SPOT_L/2);
-        colorTmp.setHSL(0, 0, 0.85 + Math.random()*0.15);
+        colorTmp.setHSL(0, 0, 0.9);
         linesV.setColorAt(lIdxV, colorTmp);
       }
       const curbZ = (r===0) ? z0-0.4 : z0+SPOT_L+0.4;
-      pushInst(curbs, baseX, 0.125, curbZ, Math.PI/2, 1,1,1);
-
       if (detailed) {
         for (let k=-1;k<=1;k++){
           const lx = baseX + k*(HALF_ROW - 0.8);
-          pushInst(poles, lx, 4.75, curbZ);
-          pushInst(bulbs, lx, 9.2, curbZ);
+          pushInst(poles, lx, 5.0, curbZ);
+          pushInst(bulbs, lx, 9.8, curbZ);
           pushPool(lx, curbZ);
-          obstacles.push({ x: lx, z: curbZ, r: 0.8 });
-        }
-        if ((hash & 7) === 0 && r === 0) {
-          const sx = baseX + (Math.random()-0.5)*ROW_W*0.6;
-          const sz = curbZ + 0.5;
-          pushInst(snowBanks, sx, 0.2, sz, 0, 0.9, 0.4, 0.7);
+          obstacles.push({ x: lx, z: curbZ, r: 0.9 });
         }
       }
     }
@@ -751,41 +920,16 @@ function buildChunk(ix,iz){
         const iz2 = zStart + SPOT_L + AISLE_W/2 + (Math.random()-0.5)*AISLE_W*0.6;
         pushFlat(ices, ix2, iz2, 0.7 + Math.random()*0.8, Math.random()*Math.PI);
       }
-      if ((hash & 31) === 0) {
-        const fx = baseX + (Math.random()-0.5)*ROW_W;
-        const fz = zStart + SPOT_L + AISLE_W/2 + (Math.random()<0.5 ? -AISLE_W*0.55 : AISLE_W*0.55);
-        pushInst(fences, fx, 0.4, fz, Math.random()<0.5?0:Math.PI/2);
-        obstacles.push({ x: fx, z: fz, r: 1.5 });
-      }
-      if ((hash & 31) === 1) {
-        const bx = baseX + (Math.random()-0.5)*ROW_W*0.7;
-        const bz = zStart + SPOT_L + AISLE_W/2 + (Math.random()<0.5 ? -AISLE_W*0.5 : AISLE_W*0.5);
-        pushInst(bins, bx, 0.5, bz);
-        obstacles.push({ x: bx, z: bz, r: 0.7 });
-      }
-      if ((hash & 63) === 2) {
-        const sx = baseX + HALF_ROW + 1.5;
-        const sz = zStart + SPOT_L + AISLE_W/2;
-        pushInst(signs, sx, 1.5, sz);
+      if ((hash & 15) === 3) {
+        const rx = baseX + (Math.random()-0.5)*ROW_W*0.5;
+        const rz = zStart + SPOT_L + AISLE_W/2 + (Math.random()<0.5 ? -1.5 : 1.5);
+        pushInst(ramps, rx, 0.35, rz, Math.random()<0.5?0:Math.PI/2);
+        obstacles.push({ x: rx, z: rz, r: 2.0, ramp: true });
       }
     }
   }
   linesH.instanceColor.needsUpdate = true;
   linesV.instanceColor.needsUpdate = true;
-
-  if (detailed && (hash & 3) === 1) {
-    const bbIdx = Math.abs(hash) % billboardTextures.length;
-    const tex = billboardTextures[bbIdx];
-    const mat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide });
-    const bb = new THREE.Mesh(billboardGeo, mat);
-    const bx = baseX + (Math.random()-0.5)*ROW_W*0.4;
-    const bz = baseZ + BLOCK_LEN*0.5 + (Math.random()-0.5)*4;
-    bb.position.set(bx, 4.0, bz);
-    bb.rotation.y = Math.random()*Math.PI;
-    scene.add(bb);
-    billboardMeshes.set(key, bb);
-    obstacles.push({ x: bx, z: bz, r: 3.0 });
-  }
 
   if ((hash & 3) !== 0) {
     const idx = (hash>>>2) & 0x7fffffff;
@@ -797,11 +941,7 @@ function buildChunk(ix,iz){
     const x = baseX - HALF_ROW + spot*SPOT_W + SPOT_W/2;
     const zc = z0 + SPOT_L/2;
     const cidx = parkedColors[(idx>>5) % parkedColors.length];
-    const carIdx = pushInst(parkedCars, x, 0.75, zc, r===0?0:Math.PI);
-    colorTmp.setHex(cidx);
-    parkedCars.setColorAt(carIdx, colorTmp);
-    parkedCars.instanceColor.needsUpdate = true;
-    obstacles.push({ x, z: zc, r: 2.2 });
+    pushParkedCar(x, zc, cidx, r===0?0:Math.PI);
   }
 }
 
@@ -814,13 +954,6 @@ function updateChunks() {
       need.add(chunkKey(cx+dx, cz+dz));
 
   if (need.size === chunkCache.size && [...need].every(k => chunkCache.has(k))) return;
-
-  for (const [key, bb] of billboardMeshes) {
-    scene.remove(bb);
-    if (bb.material.map) bb.material.map.dispose();
-    bb.material.dispose();
-  }
-  billboardMeshes.clear();
 
   chunkCache.clear();
   resetInstances();
@@ -855,59 +988,95 @@ function updateCar(dt){
   vLong *= (1 - dt*0.6);
   vLong = THREE.MathUtils.clamp(vLong, -16, 40);
 
-  const grip = handbrake ? 0.35 : 2.8;
+  const grip = handbrake ? 0.25 : 2.8;
   vLat *= (1 - Math.min(1, grip*dt));
 
   const speedFactor = Math.min(1, Math.abs(vLong)/6);
   const turn = carState.steer * 1.9 * speedFactor * dt * (vLong>=0?1:-1);
   carState.angle += turn;
 
-  if (handbrake && Math.abs(vLong)>4) vLat += carState.steer * 10 * dt;
+  if (handbrake && Math.abs(vLong)>4) vLat += carState.steer * 12 * dt;
 
   carState.velocity.copy(forward).multiplyScalar(vLong).addScaledVector(right, vLat);
 
   const nextPos = carState.pos.clone().addScaledVector(
     new THREE.Vector3(carState.velocity.x, 0, carState.velocity.y), dt
   );
-  let blocked = false;
+  let blocked = false, rampHit = false;
   for (const o of obstacles){
     const dx = nextPos.x - o.x, dz = nextPos.z - o.z;
-    if (dx*dx + dz*dz < (o.r+1.2)*(o.r+1.2)) { blocked = true; break; }
+    if (dx*dx + dz*dz < (o.r+1.2)*(o.r+1.2)) {
+      if (o.ramp) { rampHit = true; }
+      else { blocked = true; break; }
+    }
   }
-  if (!blocked) carState.pos.copy(nextPos);
-  else { carState.velocity.multiplyScalar(0.2); combo = 0; }
+  if (!blocked) {
+    carState.pos.copy(nextPos);
+    if (rampHit && carState.y <= 0.05 && carState.vy <= 0) carState.vy = 9;
+  } else {
+    carState.velocity.multiplyScalar(0.2);
+    combo = 0;
+  }
 
-  const rollTarget = -carState.steer * Math.min(0.12, Math.abs(vLong)/100);
-  body.rotation.z += (rollTarget - body.rotation.z) * Math.min(1, dt*4);
-  const pitchTarget = (input.gas ? -0.03 : input.brake ? 0.04 : 0);
-  body.rotation.x += (pitchTarget - body.rotation.x) * Math.min(1, dt*4);
+  carState.vy -= 22 * dt;
+  carState.y += carState.vy * dt;
+  if (carState.y < 0) { carState.y = 0; carState.vy = 0; }
 
-  const wheelSpin = vLong * dt / 0.42;
+  const spin = (handbrake ? 0 : vLong * dt / 0.42);
+  carState.wheelSpin += spin;
   for (let i=0;i<4;i++){
-    wheels[i].rotation.x += wheelSpin;
-    if (i < 2) wheels[i].rotation.y = carState.steer * 0.5;
+    const w = wheels[i];
+    if (i < 2) {
+      const targetY = carState.steer * 0.5;
+      w.rotation.y += (targetY - w.rotation.y) * Math.min(1, dt*10);
+      w.children[0].rotation.x = carState.wheelSpin;
+      w.children[1].rotation.x = carState.wheelSpin;
+    } else {
+      const rearSpin = handbrake ? w.rotation.x : carState.wheelSpin;
+      w.children[0].rotation.x = rearSpin;
+      w.children[1].rotation.x = rearSpin;
+    }
   }
 
-  tailGlow.intensity = input.brake ? 25 : 10;
-  tails.forEach(t => t.material.color.setHex(input.brake ? 0xff5555 : 0xff2a2a));
+  // Руль и КПП в салоне
+  steeringGroup.rotation.z = carState.steer * 1.5;
+  gaugeNeedle.rotation.z = -Math.min(1, Math.abs(vLong)/40) * 1.2;
+  gearStick.rotation.x = (input.gas ? -0.15 : input.brake ? 0.15 : 0);
+  gearStick.position.z = 0.35 + (input.gas ? -0.05 : input.brake ? 0.05 : 0);
 
-  car.position.copy(carState.pos);
+  const reversing = vLong < -1;
+  const braking = input.brake && vLong > 0.5;
+  if (tailGlow) {
+    tailGlow.intensity = reversing ? 18 : braking ? 25 : 10;
+    tailGlow.color.setHex(reversing ? 0xffffff : 0xff2200);
+  }
+  carLights.tails.forEach(t => {
+    t.material.color.setHex(reversing ? 0xffffff : braking ? 0xff5555 : 0xff2a2a);
+  });
+  carLights.reverse.forEach(r => {
+    r.material.color.setHex(reversing ? 0xffffff : 0x000000);
+  });
+
+  car.position.set(carState.pos.x, carState.y, carState.pos.z);
   car.rotation.y = carState.angle;
 
   const spd = carState.velocity.length();
-  const drifting = (Math.abs(vLat) > 3) && spd > 6;
+  const drifting = (Math.abs(vLat) > 3) && spd > 6 && carState.y < 0.3;
   if (drifting) {
     driftScoreTimer += dt;
-    combo = Math.min(10, combo + dt * 1.5);
+    combo += dt * 2.0;
     myScore += (Math.abs(vLat) * dt * 12 * combo);
     comboTimer = 1.2;
     if (Math.random() < 0.4) spawnSmoke(carState.pos.x, carState.pos.z);
-  } else if (driftScoreTimer > 0) {
-    if (myScore > 0) submitScore(playerName || 'гость', myScore);
-    localStorage.setItem(LS_SCORE, String(Math.floor(myScore)));
-    driftScoreTimer = 0;
+  } else {
+    if (driftScoreTimer > 0) {
+      if (myScore > 0) submitScore(playerName || 'гость', myScore);
+      localStorage.setItem(LS_SCORE, String(Math.floor(myScore)));
+      driftScoreTimer = 0;
+    }
+    if (spd < 1.5) combo = 0;
   }
-  if (comboTimer > 0) { comboTimer -= dt; if (comboTimer <= 0) combo = 0; }
+  if (comboTimer > 0) { comboTimer -= dt; if (comboTimer <= 0 && !drifting) combo = 0; }
 
   hud.textContent = `Winter Drift · ${playerName || 'гость'} · ${Math.floor(myScore)}`;
   speedoEl.textContent = `${Math.round(spd * 3.6)} км/ч`;
@@ -918,22 +1087,59 @@ function updateCar(dt){
     comboEl.style.opacity = '0';
   }
 
+  if (engineRunning && audioCtx) {
+    const absV = Math.abs(vLong);
+    const driftBoost = (Math.abs(vLat) > 3 && spd > 6) ? 1.35 : 1.0;
+    const targetFreq = (40 + absV * 4.2 + (input.gas ? 30 : 0)) * driftBoost;
+    engineOsc.frequency.value += (targetFreq - engineOsc.frequency.value) * Math.min(1, dt*5);
+    engineOsc2.frequency.value += (targetFreq*0.5 - engineOsc2.frequency.value) * Math.min(1, dt*5);
+    engineFilter.frequency.value += (500 + absV*55 - engineFilter.frequency.value) * Math.min(1, dt*5);
+    const targetGain = (input.gas ? 0.14 : 0.06) * (1 + absV/60) * driftBoost;
+    engineGain.gain.value += (targetGain - engineGain.gain.value) * Math.min(1, dt*5);
+  }
   if (skidGain && audioCtx) {
-    const target = drifting ? 0.25 : 0.0;
+    const target = drifting ? 0.28 * (1 + spd/60) : 0.0;
     skidGain.gain.value += (target - skidGain.gain.value) * Math.min(1, dt*8);
     skidNoise.playbackRate.value = 0.8 + Math.min(1, spd/30) * 0.6;
   }
 }
 
+// ================= КАМЕРА =================
+const camPos = new THREE.Vector3(0, 26, 22);
+const camLook = new THREE.Vector3(0, 0, 0);
+const camTemp = new THREE.Vector3();
+
 function updateCamera(dt){
-  const height = 24;
-  const back = 17;
-  const targetX = carState.pos.x - Math.sin(carState.angle) * back * 0.15;
-  const targetZ = carState.pos.z - Math.cos(carState.angle) * back * 0.15 + back;
-  camera.position.x += (targetX - camera.position.x) * Math.min(1, dt*3);
-  camera.position.y += (height - camera.position.y) * Math.min(1, dt*3);
-  camera.position.z += (targetZ - camera.position.z) * Math.min(1, dt*3);
-  camera.lookAt(carState.pos.x, 0, carState.pos.z);
+  if (firstPerson) {
+    // вид из салона: камера на месте водителя, смотрит вперёд
+    const s = Math.sin(carState.angle), c = Math.cos(carState.angle);
+    const worldX = carState.pos.x + c*fpCamPos.x + s*fpCamPos.z;
+    const worldZ = carState.pos.z - s*fpCamPos.x + c*fpCamPos.z;
+    camera.position.set(worldX, carState.y + fpCamPos.y, worldZ);
+    const lookAhead = 10;
+    const lx = worldX + s * lookAhead;
+    const lz = worldZ + c * lookAhead;
+    camera.lookAt(lx, carState.y + 1.0, lz);
+    return;
+  }
+  const speed = carState.velocity.length();
+  const speedFactor = Math.min(1, speed / 30);
+  const height = 22 + speedFactor * 6;
+  const back = 16 + speedFactor * 8;
+  let dirAngle = carState.angle;
+  if (speed > 1) dirAngle = Math.atan2(carState.velocity.x, carState.velocity.y);
+  const ahead = speedFactor * 4;
+  const tx = carState.pos.x + Math.sin(dirAngle) * ahead;
+  const tz = carState.pos.z + Math.cos(dirAngle) * ahead;
+  const desiredX = tx - Math.sin(dirAngle) * back;
+  const desiredZ = tz - Math.cos(dirAngle) * back;
+  camTemp.set(desiredX, height, desiredZ);
+  camPos.lerp(camTemp, Math.min(1, dt * 3.2));
+  camera.position.copy(camPos);
+  const lookX = carState.pos.x + Math.sin(dirAngle) * (ahead * 0.8);
+  const lookZ = carState.pos.z + Math.cos(dirAngle) * (ahead * 0.8);
+  camLook.lerp(new THREE.Vector3(lookX, carState.y * 0.5 + 0.8, lookZ), Math.min(1, dt * 4));
+  camera.lookAt(camLook);
 }
 
 function updateSnow(dt){
@@ -975,7 +1181,7 @@ function animate(){
 updateChunks();
 resetCar();
 applyQuality();
-if (body && body.material) body.material.color.set(carColor);
+bodyMat.color.set(carColor);
 animate();
 
 addEventListener('resize', () => {
