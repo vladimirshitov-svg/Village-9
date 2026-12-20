@@ -13,6 +13,36 @@
   #error { position: fixed; left: 12px; right: 12px; top: 40px; color: #ff6b6b; font: 12px monospace; background: rgba(0,0,0,.7); padding: 8px; border-radius: 6px; display: none; z-index: 60; white-space: pre-wrap; }
   #radioInfo { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); font: 12px system-ui; color: #9fc6ff; text-shadow: 0 0 8px #000; pointer-events: none; z-index: 10; opacity: 0; transition: opacity .3s; }
 
+  /* Красная виньетка при аварии */
+  #crashVignette {
+    position: fixed; inset: 0; pointer-events: none; z-index: 55; opacity: 0;
+    transition: opacity .4s ease;
+    background: radial-gradient(circle at center, rgba(0,0,0,0) 38%, rgba(120,0,0,.55) 72%, rgba(180,0,0,.92) 100%);
+    box-shadow: inset 0 0 120px 40px rgba(180,0,0,.85);
+  }
+  #crashVignette.active { opacity: 1; }
+
+  /* Экран аварии */
+  #crashScreen {
+    position: fixed; inset: 0; z-index: 70; display: none;
+    align-items: center; justify-content: center; flex-direction: column;
+    background: rgba(25, 0, 0, .55); backdrop-filter: blur(3px);
+    padding: 20px; box-sizing: border-box; text-align: center;
+  }
+  #crashScreen.active { display: flex; }
+  .crash-title {
+    font-size: 44px; font-weight: 900; letter-spacing: 3px; color: #ff3b3b;
+    text-shadow: 0 0 28px rgba(255, 40, 40, .9), 0 4px 0 #4a0000;
+    margin-bottom: 6px;
+  }
+  .crash-sub { font-size: 15px; color: #ffd0d0; letter-spacing: 2px; margin-bottom: 22px; }
+  .crash-score { font-size: 18px; color: #fff; margin-bottom: 24px; }
+  .crash-btn {
+    padding: 14px 38px; border-radius: 12px; border: 0; font-weight: 800; font-size: 18px;
+    background: linear-gradient(90deg, #c81e1e, #ff4444); color: #fff;
+    box-shadow: 0 8px 30px rgba(255, 50, 50, .45); cursor: pointer;
+  }
+
   .btn {
     position: fixed; z-index: 30; user-select: none; -webkit-user-select: none;
     background: rgba(255,255,255,.14); border: 2px solid rgba(255,255,255,.45);
@@ -33,7 +63,7 @@
 
   #overlay {
     position: fixed; inset: 0; background: radial-gradient(circle at 50% 35%, rgba(15,25,45,.78), rgba(3,5,10,.96));
-    z-index: 50; display: flex; align-items: center; justify-content: center; flex-direction: column;
+    z-index: 80; display: flex; align-items: center; justify-content: center; flex-direction: column;
     gap: 14px; padding: 16px; box-sizing: border-box;
   }
   #overlay.hidden { display: none; }
@@ -71,6 +101,14 @@
 <div id="combo"></div>
 <div id="error"></div>
 <div id="radioInfo"></div>
+<div id="crashVignette"></div>
+
+<div id="crashScreen">
+  <div class="crash-title">АВАРИЯ</div>
+  <div class="crash-sub">ВЫ РАЗБИЛИСЬ О ДЕРЕВО</div>
+  <div class="crash-score" id="crashScore">Очки: 0</div>
+  <button class="crash-btn" id="crashRestartBtn">НАЧАТЬ ЗАНОВО</button>
+</div>
 
 <div class="btn" id="left">◀</div>
 <div class="btn" id="right">▶</div>
@@ -119,12 +157,16 @@ const hud = document.getElementById('hud');
 const speedoEl = document.getElementById('speedo');
 const comboEl = document.getElementById('combo');
 const radioInfoEl = document.getElementById('radioInfo');
+const crashVignette = document.getElementById('crashVignette');
+const crashScreen = document.getElementById('crashScreen');
+const crashScoreEl = document.getElementById('crashScore');
 
 let playerName = localStorage.getItem(LS_NAME) || '';
 let myScore = Number(localStorage.getItem(LS_SCORE) || 0);
 let carColor = localStorage.getItem(LS_COLOR) || '#d41818';
 let quality = localStorage.getItem(LS_QUALITY) || 'medium';
 let radioOn = false;
+let crashed = false;
 
 const QUALITY_PRESETS = {
   low:    { snow: 600,  pixelRatio: 1.0 },
@@ -200,6 +242,7 @@ function showScores() {
 }
 
 function showPause() {
+  if (crashed) return;
   panel.innerHTML = `
     <div class="title">PAUSED</div>
     <div class="subtitle">Игрок: ${playerName || 'гость'}</div>
@@ -220,7 +263,7 @@ if (!playerName) showMainMenu(); else overlay.classList.add('hidden');
 // ================= THREE =================
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x060912);
-scene.fog = new THREE.FogExp2(0x0a1220, 0.006);
+scene.fog = new THREE.FogExp2(0x080e1a, 0.006);
 
 const camera = new THREE.PerspectiveCamera(58, innerWidth/innerHeight, 0.1, 800);
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -228,11 +271,11 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
 renderer.shadowMap.enabled = false;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.4;
+renderer.toneMappingExposure = 1.35;
 document.body.appendChild(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0x7f96c4, 0x1c2030, 1.4));
-const moon = new THREE.DirectionalLight(0xc4d6ff, 1.2);
+scene.add(new THREE.HemisphereLight(0x8898c0, 0x1c2436, 1.35));
+const moon = new THREE.DirectionalLight(0xc8d8ff, 1.2);
 moon.position.set(-40, 80, 30);
 scene.add(moon);
 
@@ -249,39 +292,288 @@ function makeSnowflakeTexture() {
 }
 const snowTex = makeSnowflakeTexture();
 
-// ================= ДОРОГА =================
-const ROAD_W = 11.0;
-const SEG_LEN = 10.0;
-const AHEAD = 220;
-const BEHIND = 40;
+// ================= ПАРАМЕТРЫ ДОРОГИ =================
+const ROAD_W = 18.0; // ШИРОКАЯ ДОРОГА
+const AHEAD = 260;
+const BEHIND = 60;
 
-function buildSegmentGeometries() {
-  const roadGeo = new THREE.BufferGeometry();
-  const hw = ROAD_W / 2;
-  const verts = new Float32Array([ -hw, 0, 0,  hw, 0, 0,  -hw, 0, SEG_LEN,  hw, 0, SEG_LEN ]);
-  roadGeo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
-  roadGeo.setIndex([0, 2, 1, 1, 2, 3]);
-  roadGeo.computeVertexNormals();
-
-  function makeLineGeo(offsetX, width) {
-    const g = new THREE.BufferGeometry();
-    const x0 = offsetX - width/2, x1 = offsetX + width/2;
-    const v = new Float32Array([ x0, 0.02, 0, x1, 0.02, 0, x0, 0.02, SEG_LEN, x1, 0.02, SEG_LEN ]);
-    g.setAttribute('position', new THREE.BufferAttribute(v, 3));
-    g.setIndex([0,2,1,1,2,3]);
-    g.computeVertexNormals();
-    return g;
-  }
-  return {
-    road: roadGeo,
-    center: makeLineGeo(0, 0.22),
-    left: makeLineGeo(-hw + 0.6, 0.18),
-    right: makeLineGeo(hw - 0.6, 0.18)
-  };
+// Плавная математическая кривая серпантина
+function roadCenterAt(s) {
+  const x = Math.sin(s * 0.0075) * 48 + Math.sin(s * 0.019) * 14;
+  const y = Math.sin(s * 0.0055) * 10 + Math.sin(s * 0.014) * 2.5 + 6;
+  return { x, y };
 }
-const segGeos = buildSegmentGeometries();
-const roadMat = new THREE.MeshStandardMaterial({ color: 0x2a2e36, roughness: 0.9 });
-const lineMat = new THREE.MeshBasicMaterial({ color: 0xf2f6ff });
+function roadTangentAt(s) {
+  const e = 0.8;
+  const p0 = roadCenterAt(s - e);
+  const p1 = roadCenterAt(s + e);
+  const dx = p1.x - p0.x, dy = p1.y - p0.y;
+  const len = Math.hypot(dx, 2*e);
+  return { x: dx / len, z: (2*e) / len, y: dy / len };
+}
+
+// ================= ЦЕЛЬНАЯ ЛЕНТА ДОРОГИ (экструзия) =================
+// Вместо отдельных кусков с зазорами делаем единый буфер геометрии,
+// который обновляется при движении машины.
+const SEG_LEN = 4.0;
+const NUM_STRIP_SEGS = Math.ceil((AHEAD + BEHIND) / SEG_LEN);
+const ROAD_VERTS_PER_ROW = 8; // поперечные точки: левая обочина, левая линия, асфальт..., правая
+
+const roadGeo = new THREE.BufferGeometry();
+const roadPositions = new Float32Array((NUM_STRIP_SEGS + 1) * 6 * 3); // 2 полосы (асфальт) на сегмент
+const roadIndices = [];
+
+// Проще и красивее: центральный асфальт (1 лента) + левая/правая разметка + обочины
+// Сделаем 3 буфера: асфальт (широкий), левая белая линия, правая белая линия
+function createRibbonBuffers(numSegs) {
+  const asphaltPos = new Float32Array(numSegs * 2 * 3);
+  const asphaltIdx = new Uint32Array(numSegs * 6);
+  const linePos = new Float32Array(numSegs * 2 * 3);
+  const lineIdx = new Uint32Array(numSegs * 6);
+
+  for (let i = 0; i < numSegs; i++) {
+    const v = i * 2;
+    const o = i * 6;
+    asphaltIdx[o+0] = v;   asphaltIdx[o+1] = v+2; asphaltIdx[o+2] = v+1;
+    asphaltIdx[o+3] = v+1; asphaltIdx[o+4] = v+2; asphaltIdx[o+5] = v+3;
+
+    lineIdx[o+0] = v;   lineIdx[o+1] = v+2; lineIdx[o+2] = v+1;
+    lineIdx[o+3] = v+1; lineIdx[o+4] = v+2; lineIdx[o+5] = v+3;
+  }
+
+  const aGeo = new THREE.BufferGeometry();
+  aGeo.setAttribute('position', new THREE.BufferAttribute(asphaltPos, 3));
+  aGeo.setIndex(new THREE.BufferAttribute(asphaltIdx, 1));
+
+  const lGeo = new THREE.BufferGeometry();
+  lGeo.setAttribute('position', new THREE.BufferAttribute(linePos, 3));
+  lGeo.setIndex(new THREE.BufferAttribute(lineIdx, 1));
+
+  return { asphaltGeo: aGeo, lineGeo: lGeo, asphaltPos, linePos, asphaltIdx, lineIdx };
+}
+
+const NUM_SAMPLES = 160;
+const roadRibbons = createRibbonBuffers(NUM_SAMPLES);
+const roadAsphaltMat = new THREE.MeshStandardMaterial({ color: 0x2a2e38, roughness: 0.88, side: THREE.DoubleSide });
+const roadLineMat = new THREE.MeshBasicMaterial({ color: 0xf4f8ff, side: THREE.DoubleSide });
+
+const roadAsphaltMesh = new THREE.Mesh(roadRibbons.asphaltGeo, roadAsphaltMat);
+roadAsphaltMesh.frustumCulled = false;
+scene.add(roadAsphaltMesh);
+
+// Разметка: центральная и две боковые — сделаем 3 отдельных меша
+const lineCenterRibbons = createRibbonBuffers(NUM_SAMPLES);
+const lineLeftRibbons = createRibbonBuffers(NUM_SAMPLES);
+const lineRightRibbons = createRibbonBuffers(NUM_SAMPLES);
+
+const lineCenterMesh = new THREE.Mesh(lineCenterRibbons.lineGeo, roadLineMat);
+const lineLeftMesh = new THREE.Mesh(lineLeftRibbons.lineGeo, roadLineMat);
+const lineRightMesh = new THREE.Mesh(lineRightRibbons.lineGeo, roadLineMat);
+lineCenterMesh.frustumCulled = false;
+lineLeftMesh.frustumCulled = false;
+lineRightMesh.frustumCulled = false;
+scene.add(lineCenterMesh, lineLeftMesh, lineRightMesh);
+
+// Обочины (снежные откосы)
+const snowBankMat = new THREE.MeshStandardMaterial({ color: 0xdfe8f8, roughness: 0.95, side: THREE.DoubleSide });
+const bankLeftRibbon = createRibbonBuffers(NUM_SAMPLES);
+const bankRightRibbon = createRibbonBuffers(NUM_SAMPLES);
+const bankLeftMesh = new THREE.Mesh(bankLeftRibbon.asphaltGeo, snowBankMat);
+const bankRightMesh = new THREE.Mesh(bankRightRibbon.asphaltGeo, snowBankMat);
+bankLeftMesh.frustumCulled = false;
+bankRightMesh.frustumCulled = false;
+scene.add(bankLeftMesh, bankRightMesh);
+
+function updateRoadGeometry(carZ) {
+  const startS = carZ - BEHIND;
+  const step = (AHEAD + BEHIND) / NUM_SAMPLES;
+
+  const aPos = roadRibbons.asphaltPos;
+  const cPos = lineCenterRibbons.linePos;
+  const lPos = lineLeftRibbons.linePos;
+  const rPos = lineRightRibbons.linePos;
+  const blPos = bankLeftRibbon.asphaltPos;
+  const brPos = bankRightRibbon.asphaltPos;
+
+  const hw = ROAD_W / 2;
+  const lineW = 0.25;
+
+  for (let i = 0; i < NUM_SAMPLES; i++) {
+    const s0 = startS + i * step;
+    const s1 = startS + (i + 1) * step;
+
+    const c0 = roadCenterAt(s0);
+    const c1 = roadCenterAt(s1);
+    const t0 = roadTangentAt(s0);
+    const t1 = roadTangentAt(s1);
+
+    // нормаль в горизонтальной плоскости (перпендикуляр к касательной)
+    const nx0 = t0.z, nz0 = -t0.x;
+    const nx1 = t1.z, nz1 = -t1.x;
+
+    // Асфальт (широкий)
+    const a0 = i * 6;
+    aPos[a0+0] = c0.x - nx0 * hw; aPos[a0+1] = c0.y + 0.02; aPos[a0+2] = s0;
+    aPos[a0+3] = c0.x + nx0 * hw; aPos[a0+4] = c0.y + 0.02; aPos[a0+5] = s0;
+    aPos[a0+6] = c1.x - nx1 * hw; aPos[a0+7] = c1.y + 0.02; aPos[a0+8] = s1;
+    aPos[a0+9] = c1.x + nx1 * hw; aPos[a0+10] = c1.y + 0.02; aPos[a0+11] = s1;
+
+    // Центральная линия (двойная сплошная/пунктир)
+    const lc0 = i * 6;
+    cPos[lc0+0] = c0.x - nx0 * lineW; cPos[lc0+1] = c0.y + 0.04; cPos[lc0+2] = s0;
+    cPos[lc0+3] = c0.x + nx0 * lineW; cPos[lc0+4] = c0.y + 0.04; cPos[lc0+5] = s0;
+    cPos[lc0+6] = c1.x - nx1 * lineW; cPos[lc0+7] = c1.y + 0.04; cPos[lc0+8] = s1;
+    cPos[lc0+9] = c1.x + nx1 * lineW; cPos[lc0+10] = c1.y + 0.04; cPos[lc0+11] = s1;
+
+    // Левая краевая
+    const offL = -hw + 1.2;
+    lPos[lc0+0] = c0.x + nx0 * (offL - lineW); lPos[lc0+1] = c0.y + 0.04; lPos[lc0+2] = s0;
+    lPos[lc0+3] = c0.x + nx0 * (offL + lineW); lPos[lc0+4] = c0.y + 0.04; lPos[lc0+5] = s0;
+    lPos[lc0+6] = c1.x + nx1 * (offL - lineW); lPos[lc0+7] = c1.y + 0.04; lPos[lc0+8] = s1;
+    lPos[lc0+9] = c1.x + nx1 * (offL + lineW); lPos[lc0+10] = c1.y + 0.04; lPos[lc0+11] = s1;
+
+    // Правая краевая
+    const offR = hw - 1.2;
+    rPos[lc0+0] = c0.x + nx0 * (offR - lineW); rPos[lc0+1] = c0.y + 0.04; rPos[lc0+2] = s0;
+    rPos[lc0+3] = c0.x + nx0 * (offR + lineW); rPos[lc0+4] = c0.y + 0.04; rPos[lc0+5] = s0;
+    rPos[lc0+6] = c1.x + nx1 * (offR - lineW); rPos[lc0+7] = c1.y + 0.04; rPos[lc0+8] = s1;
+    rPos[lc0+9] = c1.x + nx1 * (offR + lineW); rPos[lc0+10] = c1.y + 0.04; rPos[lc0+11] = s1;
+
+    // Снежные откосы по бокам дороги (шириной 8м каждый, опускаются вниз)
+    const bankW = 10;
+    const bankDrop = 5;
+    // левый
+    blPos[a0+0] = c0.x - nx0 * (hw + bankW); blPos[a0+1] = c0.y - bankDrop; blPos[a0+2] = s0;
+    blPos[a0+3] = c0.x - nx0 * hw; blPos[a0+4] = c0.y + 0.02; blPos[a0+5] = s0;
+    blPos[a0+6] = c1.x - nx1 * (hw + bankW); blPos[a0+7] = c1.y - bankDrop; blPos[a0+8] = s1;
+    blPos[a0+9] = c1.x - nx1 * hw; blPos[a0+10] = c1.y + 0.02; blPos[a0+11] = s1;
+    // правый
+    brPos[a0+0] = c0.x + nx0 * hw; brPos[a0+1] = c0.y + 0.02; brPos[a0+2] = s0;
+    brPos[a0+3] = c0.x + nx0 * (hw + bankW); brPos[a0+4] = c0.y - bankDrop; brPos[a0+5] = s0;
+    brPos[a0+6] = c1.x + nx1 * hw; brPos[a0+7] = c1.y + 0.02; brPos[a0+8] = s1;
+    brPos[a0+9] = c1.x + nx1 * (hw + bankW); brPos[a0+10] = c1.y - bankDrop; brPos[a0+11] = s1;
+  }
+
+  roadRibbons.asphaltGeo.attributes.position.needsUpdate = true;
+  roadRibbons.asphaltGeo.computeVertexNormals();
+  lineCenterRibbons.lineGeo.attributes.position.needsUpdate = true;
+  lineLeftRibbons.lineGeo.attributes.position.needsUpdate = true;
+  lineRightRibbons.lineGeo.attributes.position.needsUpdate = true;
+  bankLeftRibbon.asphaltGeo.attributes.position.needsUpdate = true;
+  bankLeftRibbon.asphaltGeo.computeVertexNormals();
+  bankRightRibbon.asphaltGeo.attributes.position.needsUpdate = true;
+  bankRightRibbon.asphaltGeo.computeVertexNormals();
+}
+
+// ================= ДЕРЕВЬЯ (ЗАСНЕЖЕННЫЕ ЕЛИ) С КОЛЛИЗИЕЙ =================
+const trees = []; // { x, z, y, r, mesh }
+const treeGroup = new THREE.Group();
+scene.add(treeGroup);
+
+const trunkMat = new THREE.MeshStandardMaterial({ color: 0x3a2515, roughness: 0.9 });
+const foliageMat = new THREE.MeshStandardMaterial({ color: 0x163522, roughness: 0.85 });
+const snowCapMat = new THREE.MeshStandardMaterial({ color: 0xe6effc, roughness: 0.85 });
+
+const trunkGeo = new THREE.CylinderGeometry(0.35, 0.5, 2.2, 6);
+const cone1Geo = new THREE.ConeGeometry(2.8, 4.5, 7);
+const cone2Geo = new THREE.ConeGeometry(2.1, 3.6, 7);
+const cone3Geo = new THREE.ConeGeometry(1.4, 2.8, 7);
+const capGeo   = new THREE.ConeGeometry(1.6, 1.8, 7);
+
+function createTreeMesh() {
+  const g = new THREE.Group();
+  const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+  trunk.position.y = 1.1; g.add(trunk);
+  const c1 = new THREE.Mesh(cone1Geo, foliageMat);
+  c1.position.y = 4.2; g.add(c1);
+  const c2 = new THREE.Mesh(cone2Geo, foliageMat);
+  c2.position.y = 6.8; g.add(c2);
+  const c3 = new THREE.Mesh(cone3Geo, foliageMat);
+  c3.position.y = 9.0; g.add(c3);
+  const cap = new THREE.Mesh(capGeo, snowCapMat);
+  cap.position.y = 9.8; g.add(cap);
+  const sc = 0.8 + Math.random() * 0.6;
+  g.scale.set(sc, sc, sc);
+  return g;
+}
+
+// Генерация деревьев вдоль дороги
+function generateTreesForRange(startS, endS) {
+  for (let s = startS; s < endS; s += 14) {
+    const c = roadCenterAt(s);
+    const t = roadTangentAt(s);
+    const nx = t.z, nz = -t.x;
+    const hw = ROAD_W / 2;
+
+    for (const side of [-1, 1]) {
+      if (Math.random() < 0.32) continue; // пропуски
+      const offset = hw + 3.5 + Math.random() * 9;
+      const tx = c.x + nx * offset * side;
+      const tz = s;
+      const ty = c.y - 1.2;
+      const mesh = createTreeMesh();
+      mesh.position.set(tx, ty, tz);
+      treeGroup.add(mesh);
+      trees.push({ x: tx, z: tz, y: ty, r: 1.1, mesh });
+    }
+  }
+}
+
+let treesGeneratedTo = -20;
+generateTreesForRange(-60, 260);
+treesGeneratedTo = 260;
+
+function updateTrees(carZ) {
+  // удаляем далёкие деревья позади
+  for (let i = trees.length - 1; i >= 0; i--) {
+    if (trees[i].z < carZ - BEHIND - 20) {
+      treeGroup.remove(trees[i].mesh);
+      trees.splice(i, 1);
+    }
+  }
+  // добавляем впереди
+  if (treesGeneratedTo < carZ + AHEAD + 40) {
+    const newEnd = carZ + AHEAD + 80;
+    generateTreesForRange(treesGeneratedTo, newEnd);
+    treesGeneratedTo = newEnd;
+  }
+}
+
+// ================= ФОНАРИ ВДОЛЬ ДОРОГИ =================
+const lampsGroup = new THREE.Group();
+scene.add(lampsGroup);
+const poleGeo = new THREE.CylinderGeometry(0.12, 0.18, 8, 6);
+const lampPoleMat = new THREE.MeshStandardMaterial({ color: 0x1e222a, roughness: 0.5, metalness: 0.4 });
+const lampHeadGeo = new THREE.SphereGeometry(0.4, 6, 6);
+const lampHeadMat = new THREE.MeshBasicMaterial({ color: 0xfff2bb });
+let lampLastS = -100;
+
+function updateLamps(carZ) {
+  // Удаляем старые
+  for (let i = lampsGroup.children.length - 1; i >= 0; i--) {
+    const m = lampsGroup.children[i];
+    if (m.position.z < carZ - BEHIND - 20) {
+      lampsGroup.remove(m);
+    }
+  }
+  // Добавляем новые
+  const targetEnd = carZ + AHEAD + 40;
+  while (lampLastS < targetEnd) {
+    lampLastS += 24;
+    const c = roadCenterAt(lampLastS);
+    const t = roadTangentAt(lampLastS);
+    const nx = t.z, nz = -t.x;
+    const side = (Math.floor(lampLastS / 24) % 2 === 0) ? -1 : 1;
+    const offset = (ROAD_W / 2) + 1.8;
+    const g = new THREE.Group();
+    const pole = new THREE.Mesh(poleGeo, lampPoleMat);
+    pole.position.y = 4; g.add(pole);
+    const head = new THREE.Mesh(lampHeadGeo, lampHeadMat);
+    head.position.y = 8.1; g.add(head);
+    g.position.set(c.x + nx * offset * side, c.y, lampLastS);
+    lampsGroup.add(g);
+  }
+}
 
 // ================= МОДЕЛЬ МАШИНЫ =================
 function buildCarModel(color, isPlayer = false) {
@@ -349,7 +641,6 @@ function buildCarModel(color, isPlayer = false) {
   return { group: g, wheels, bodyMat, lights };
 }
 
-// ================= ИГРОВАЯ МАШИНА =================
 const playerCar = buildCarModel(new THREE.Color(carColor), true);
 const car = playerCar.group;
 const wheels = playerCar.wheels;
@@ -357,17 +648,17 @@ const bodyMat = playerCar.bodyMat;
 const carLights = playerCar.lights;
 scene.add(car);
 
-const spot = new THREE.SpotLight(0xfff2cc, 90, 70, Math.PI/4.2, 0.6, 1.3);
+const spot = new THREE.SpotLight(0xfff2cc, 95, 80, Math.PI/4.0, 0.6, 1.3);
 spot.position.set(0, 0.95, 2.2);
 const spotTarget = new THREE.Object3D();
-spotTarget.position.set(0, 0.2, 22);
+spotTarget.position.set(0, 0.2, 24);
 car.add(spotTarget);
 spot.target = spotTarget;
 car.add(spot);
 
 const tailGlow = carLights.tailGlow;
 
-// ================= ЗВУК + РАДИО =================
+// ================= ЗВУК И РАДИО =================
 let audioCtx = null;
 let engineOsc = null, engineOsc2 = null, engineGain = null, engineFilter = null;
 let skidNoise = null, skidGain = null;
@@ -378,9 +669,8 @@ let radioIndex = 0;
 
 function initAudio() {
   if (audioCtx) return;
-  try {
-    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-  } catch { return; }
+  try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+  catch { return; }
 
   engineOsc = audioCtx.createOscillator();
   engineOsc.type = 'sawtooth';
@@ -429,23 +719,16 @@ function initAudio() {
 document.getElementById('gas').addEventListener('touchstart', initAudio, { once: true });
 document.getElementById('gas').addEventListener('mousedown', initAudio, { once: true });
 
-// ================= РАДИО (ФИЛЬТР ПО МУЗЫКЕ) =================
 async function fetchRadioStations() {
   try {
-    // Ищем станции с тегом music, сортируем по популярности
     const res = await fetch('https://de1.api.radio-browser.info/json/stations/search?limit=40&hidebroken=true&tag=music&order=votes&reverse=true');
     const data = await res.json();
     radioStations = data
       .filter(s => s.url && s.url.startsWith('https://'))
       .filter(s => s.name && s.name.length > 0)
       .slice(0, 30);
-    if (radioStations.length) {
-      radioIndex = 0;
-      if (radioOn) playRadioStation();
-    }
-  } catch (e) {
-    console.log('Radio fetch failed', e);
-  }
+    if (radioStations.length && radioOn) playRadioStation();
+  } catch (e) {}
 }
 
 function showRadioInfo() {
@@ -500,132 +783,27 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyN') nextRadioStation();
 });
 
-// ================= ГЕНЕРАЦИЯ ДОРОГИ =================
-function roadCenterAt(s) {
-  const x = Math.sin(s * 0.012) * 34 + Math.sin(s * 0.031) * 12 + Math.sin(s * 0.005) * 55;
-  const y = Math.sin(s * 0.008) * 8 + Math.sin(s * 0.02) * 3 + 4;
-  return { x, y };
-}
-function roadTangentAt(s) {
-  const e = 0.5;
-  const p0 = roadCenterAt(s - e);
-  const p1 = roadCenterAt(s + e);
-  const dx = p1.x - p0.x, dy = p1.y - p0.y;
-  const len = Math.hypot(dx, 2*e);
-  return { x: dx / len, z: (2*e) / len, y: dy / len };
-}
-
-let roadSegments = [];
-const roadGroup = new THREE.Group();
-scene.add(roadGroup);
-
-const lampGeo = new THREE.CylinderGeometry(0.12, 0.18, 7, 6);
-const lampMat = new THREE.MeshStandardMaterial({ color: 0x1f232a, roughness: 0.5, metalness: 0.4 });
-const bulbGeo = new THREE.SphereGeometry(0.35, 6, 6);
-const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfff6cc });
-
-function createSegment(s) {
-  const g = new THREE.Group();
-  const center = roadCenterAt(s);
-  const nextCenter = roadCenterAt(s + SEG_LEN);
-  const midX = (center.x + nextCenter.x) / 2;
-  const midY = (center.y + nextCenter.y) / 2;
-  const midZ = s + SEG_LEN/2;
-
-  const dirX = nextCenter.x - center.x;
-  const dirY = nextCenter.y - center.y;
-  const dirZ = SEG_LEN;
-  const yaw = Math.atan2(dirX, dirZ);
-  const pitch = -Math.atan2(dirY, Math.hypot(dirX, dirZ));
-
-  g.add(new THREE.Mesh(segGeos.road, roadMat));
-  g.add(new THREE.Mesh(segGeos.center, lineMat));
-  g.add(new THREE.Mesh(segGeos.left, lineMat));
-  g.add(new THREE.Mesh(segGeos.right, lineMat));
-
-  if (Math.floor(s / SEG_LEN) % 3 === 0) {
-    const side = (Math.floor(s / SEG_LEN) % 6 === 0) ? -1 : 1;
-    const lx = side * (ROAD_W/2 + 1.2);
-    const lamp = new THREE.Group();
-    const pole = new THREE.Mesh(lampGeo, lampMat);
-    pole.position.y = 3.5; lamp.add(pole);
-    const bulb = new THREE.Mesh(bulbGeo, bulbMat);
-    bulb.position.y = 7.1; lamp.add(bulb);
-    const light = new THREE.PointLight(0xffe9a8, 18, 22, 2);
-    light.position.set(0, 6.8, 0);
-    lamp.add(light);
-    lamp.position.set(lx, 0, SEG_LEN/2);
-    g.add(lamp);
-  }
-
-  g.position.set(midX, midY, midZ);
-  g.rotation.y = yaw;
-  g.rotation.x = pitch;
-  roadGroup.add(g);
-  return g;
-}
-
-let roadBuiltStart = -BEHIND;
-let roadBuiltEnd = AHEAD;
-
-function updateRoad(carZ) {
-  while (roadSegments.length && roadSegments[0].s < carZ - BEHIND - SEG_LEN) {
-    const seg = roadSegments.shift();
-    roadGroup.remove(seg.mesh);
-  }
-  while (roadBuiltEnd < carZ + AHEAD) {
-    const mesh = createSegment(roadBuiltEnd);
-    roadSegments.push({ s: roadBuiltEnd, mesh });
-    roadBuiltEnd += SEG_LEN;
-  }
-  while (roadBuiltStart > carZ - BEHIND) {
-    roadBuiltStart -= SEG_LEN;
-    const mesh = createSegment(roadBuiltStart);
-    roadSegments.unshift({ s: roadBuiltStart, mesh });
-  }
-}
-
 // ================= ГОРОД ВДАЛИ =================
 const cityGroup = new THREE.Group();
 scene.add(cityGroup);
-const cityCount = 600;
+const cityCount = 700;
 const cityGeo = new THREE.BufferGeometry();
 const cityPos = new Float32Array(cityCount * 3);
 const cityCol = new Float32Array(cityCount * 3);
 for (let i=0;i<cityCount;i++) {
   const angle = Math.random() * Math.PI * 2;
-  const radius = 180 + Math.random() * 160;
+  const radius = 200 + Math.random() * 180;
   cityPos[i*3] = Math.cos(angle) * radius;
-  cityPos[i*3+1] = -30 - Math.random() * 20;
+  cityPos[i*3+1] = -45 - Math.random() * 25;
   cityPos[i*3+2] = Math.sin(angle) * radius;
-  const c = new THREE.Color().setHSL(0.12 + Math.random()*0.1, 0.8, 0.5 + Math.random()*0.3);
+  const c = new THREE.Color().setHSL(0.11 + Math.random()*0.1, 0.85, 0.5 + Math.random()*0.3);
   cityCol[i*3] = c.r; cityCol[i*3+1] = c.g; cityCol[i*3+2] = c.b;
 }
 cityGeo.setAttribute('position', new THREE.BufferAttribute(cityPos, 3));
 cityGeo.setAttribute('color', new THREE.BufferAttribute(cityCol, 3));
-const cityMat = new THREE.PointsMaterial({ size: 2.2, vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false });
+const cityMat = new THREE.PointsMaterial({ size: 2.4, vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false });
 const cityPoints = new THREE.Points(cityGeo, cityMat);
 cityGroup.add(cityPoints);
-
-// ================= ГОРЫ =================
-const mountainMat = new THREE.MeshStandardMaterial({ color: 0x0d1420, roughness: 1.0 });
-const mountainGeo = new THREE.ConeGeometry(80, 140, 6);
-const mountainCount = 40;
-const mountains = new THREE.InstancedMesh(mountainGeo, mountainMat, mountainCount);
-mountains.frustumCulled = false;
-scene.add(mountains);
-const mDummy = new THREE.Object3D();
-for (let i=0;i<mountainCount;i++) {
-  const s = (i - mountainCount/2) * 70;
-  const c = roadCenterAt(s);
-  const side = i % 2 === 0 ? -1 : 1;
-  mDummy.position.set(c.x + side * (120 + Math.random()*60), c.y - 40 + Math.random()*20, s);
-  mDummy.rotation.y = Math.random() * Math.PI;
-  mDummy.scale.set(0.8 + Math.random()*0.8, 0.8 + Math.random()*0.8, 0.8 + Math.random()*0.8);
-  mDummy.updateMatrix();
-  mountains.setMatrixAt(i, mDummy.matrix);
-}
-mountains.instanceMatrix.needsUpdate = true;
 
 // ================= СНЕГ =================
 let SNOW = QUALITY_PRESETS[quality].snow;
@@ -637,34 +815,35 @@ function buildSnow(){
   snowPos = new Float32Array(SNOW*3);
   snowVel = new Float32Array(SNOW);
   for (let i=0;i<SNOW;i++){
-    snowPos[i*3]   = (Math.random()-0.5)*160;
-    snowPos[i*3+1] = Math.random()*50;
-    snowPos[i*3+2] = (Math.random()-0.5)*160;
+    snowPos[i*3]   = (Math.random()-0.5)*180;
+    snowPos[i*3+1] = Math.random()*55;
+    snowPos[i*3+2] = (Math.random()-0.5)*180;
     snowVel[i] = 2 + Math.random()*3;
   }
   snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos,3));
   snow = new THREE.Points(snowGeo, new THREE.PointsMaterial({
-    map: snowTex, color:0xffffff, size:0.22, transparent:true, opacity:0.85, depthWrite:false
+    map: snowTex, color:0xffffff, size:0.24, transparent:true, opacity:0.85, depthWrite:false
   }));
   scene.add(snow);
 }
 buildSnow();
 
-// ================= СОСТОЯНИЕ =================
+// ================= СОСТОЯНИЕ И СБРОС =================
 const carState = {
   pos: new THREE.Vector3(0,0,0),
   angle: 0,
   velocity: new THREE.Vector2(0,0),
   steer: 0,
   prevWheels: [null,null,null,null],
-  y: 0,
+  y: 6,
   vy: 0,
-  wheelSpin: 0,
-  s: 0
+  wheelSpin: 0
 };
 
 function resetCar() {
-  carState.s = 0;
+  crashed = false;
+  crashVignette.classList.remove('active');
+  crashScreen.classList.remove('active');
   const c = roadCenterAt(0);
   carState.pos.set(c.x, 0, 0);
   carState.y = c.y;
@@ -675,9 +854,35 @@ function resetCar() {
   carState.vy = 0;
   carState.wheelSpin = 0;
   myScore = 0;
-  localStorage.setItem(LS_SCORE, '0');
   combo = 0;
+  localStorage.setItem(LS_SCORE, '0');
+  updateRoadGeometry(0);
+  updateTrees(0);
+  updateLamps(0);
 }
+
+function triggerCrash() {
+  if (crashed) return;
+  crashed = true;
+  carState.velocity.set(0, 0);
+  if (myScore > 0) submitScore(playerName || 'гость', myScore);
+  localStorage.setItem(LS_SCORE, String(Math.floor(myScore)));
+  crashVignette.classList.add('active');
+  crashScoreEl.textContent = `Очки: ${Math.floor(myScore)}`;
+  crashScreen.classList.add('active');
+}
+
+document.getElementById('crashRestartBtn').addEventListener('click', () => {
+  resetCar();
+  crashScreen.classList.remove('active');
+  crashVignette.classList.remove('active');
+});
+document.getElementById('crashRestartBtn').addEventListener('touchstart', e => {
+  e.preventDefault();
+  resetCar();
+  crashScreen.classList.remove('active');
+  crashVignette.classList.remove('active');
+}, { passive: false });
 
 // ================= УПРАВЛЕНИЕ =================
 const input = { gas:false, brake:false, left:false, right:false, hand:false };
@@ -703,7 +908,7 @@ bindBtn('gas','gas'); bindBtn('brake','brake'); bindBtn('left','left'); bindBtn(
 document.getElementById('reset').addEventListener('click', resetCar);
 document.getElementById('reset').addEventListener('touchstart', e => { e.preventDefault(); resetCar(); }, {passive:false});
 
-// ================= СЛЕДЫ =================
+// ================= СЛЕДЫ ШИН =================
 const SKID_MAX = 600;
 const skidGeo = new THREE.BufferGeometry();
 const skidPos = new Float32Array(SKID_MAX*4*3);
@@ -726,19 +931,20 @@ function addSkid(a,b,width){
   if (len<0.06) return;
   const nx=-dz/len*width/2, nz=dx/len*width/2;
   const v=skidHead*12;
-  skidPos[v+0]=a.x+nx; skidPos[v+1]=0.04; skidPos[v+2]=a.z+nz;
-  skidPos[v+3]=a.x-nx; skidPos[v+4]=0.04; skidPos[v+5]=a.z-nz;
-  skidPos[v+6]=b.x+nx; skidPos[v+7]=0.04; skidPos[v+8]=b.z+nz;
-  skidPos[v+9]=b.x-nx; skidPos[v+10]=0.04; skidPos[v+11]=b.z-nz;
+  skidPos[v+0]=a.x+nx; skidPos[v+1]=0.06; skidPos[v+2]=a.z+nz;
+  skidPos[v+3]=a.x-nx; skidPos[v+4]=0.06; skidPos[v+5]=a.z-nz;
+  skidPos[v+6]=b.x+nx; skidPos[v+7]=0.06; skidPos[v+8]=b.z+nz;
+  skidPos[v+9]=b.x-nx; skidPos[v+10]=0.06; skidPos[v+11]=b.z-nz;
   skidHead = (skidHead+1)%SKID_MAX;
   skidGeo.attributes.position.needsUpdate = true;
 }
 function wheelWorld(lx,lz){
   const s=Math.sin(carState.angle), c=Math.cos(carState.angle);
-  return new THREE.Vector3(carState.pos.x + c*lx + s*lz, 0.04, carState.pos.z - s*lx + c*lz);
+  return new THREE.Vector3(carState.pos.x + c*lx + s*lz, 0.06, carState.pos.z - s*lx + c*lz);
 }
 const wheelLocals = [[-0.95,1.4],[0.95,1.4],[-0.95,-1.4],[0.95,-1.4]];
 function updateSkids(){
+  if (crashed) return;
   const speed = carState.velocity.length();
   const s=Math.sin(carState.angle), c=Math.cos(carState.angle);
   const vLat = carState.velocity.x*c - carState.velocity.y*s;
@@ -792,6 +998,8 @@ let combo = 0;
 let comboTimer = 0;
 
 function updateCar(dt){
+  if (crashed) return;
+
   const accel = input.gas ? 1 : input.brake ? -0.7 : 0;
   const steerInput = (input.left?1:0) - (input.right?1:0);
   const handbrake = input.hand;
@@ -807,7 +1015,7 @@ function updateCar(dt){
 
   vLong += accel * 24 * dt;
   vLong *= (1 - dt*0.6);
-  vLong = THREE.MathUtils.clamp(vLong, -16, 42);
+  vLong = THREE.MathUtils.clamp(vLong, -16, 44);
 
   const grip = handbrake ? 0.25 : 2.8;
   vLat *= (1 - Math.min(1, grip*dt));
@@ -824,21 +1032,54 @@ function updateCar(dt){
     new THREE.Vector3(carState.velocity.x, 0, carState.velocity.y), dt
   );
 
-  const centerAtNext = roadCenterAt(nextPos.z);
-  const lateralOffset = nextPos.x - centerAtNext.x;
-  const maxOff = ROAD_W/2 - 1.0;
-  if (Math.abs(lateralOffset) > maxOff) {
-    nextPos.x = centerAtNext.x + Math.sign(lateralOffset) * maxOff;
-    carState.velocity.x *= 0.4;
-    combo = 0;
+  // Мягкое ограничение по ширине дороги (без резкого стопа)
+  const centerNext = roadCenterAt(nextPos.z);
+  const tangentNext = roadTangentAt(nextPos.z);
+  const nx = tangentNext.z, nz = -tangentNext.x;
+  const lateralNext = (nextPos.x - centerNext.x) * nx;
+  const maxOff = ROAD_W/2 - 1.2;
+  if (Math.abs(lateralNext) > maxOff) {
+    const sign = Math.sign(lateralNext);
+    const excess = Math.abs(lateralNext) - maxOff;
+    // мягко выталкиваем обратно
+    nextPos.x -= nx * sign * excess;
+    carState.velocity.multiplyScalar(0.92);
   }
 
   carState.pos.copy(nextPos);
 
-  const centerNow = roadCenterAt(carState.pos.z);
-  carState.y = centerNow.y;
+  // Проверка столкновения с деревьями
+  let treeHit = false;
+  const spd = carState.velocity.length();
+  for (const tr of trees) {
+    const dx = carState.pos.x - tr.x;
+    const dz = carState.pos.z - tr.z;
+    const d2 = dx*dx + dz*dz;
+    const minD = tr.r + 1.6;
+    if (d2 < minD * minD) {
+      if (spd > 6) {
+        treeHit = true;
+        break;
+      } else {
+        // мягкий отскок на маленькой скорости
+        const d = Math.sqrt(d2) || 0.01;
+        const push = (minD - d);
+        carState.pos.x += (dx / d) * push;
+        carState.pos.z += (dz / d) * push;
+        carState.velocity.multiplyScalar(0.85);
+      }
+    }
+  }
+  if (treeHit) {
+    triggerCrash();
+    return;
+  }
 
-  carState.vy = 0;
+  // Высота по дороге + плавное подстраивание pitch/roll под склон
+  const centerNow = roadCenterAt(carState.pos.z);
+  const tNow = roadTangentAt(carState.pos.z);
+  const roadPitch = -Math.atan2(tNow.y, Math.hypot(tNow.x, 1));
+  carState.y += ((centerNow.y + 0.02) - carState.y) * Math.min(1, dt * 12);
 
   const spin = (handbrake ? 0 : vLong * dt / 0.42);
   carState.wheelSpin += spin;
@@ -856,8 +1097,6 @@ function updateCar(dt){
     }
   }
 
-  // УБРАНА СТРОКА bodyMat.rotation.z = 0; (bodyMat — материал, у него нет rotation)
-
   const reversing = vLong < -1;
   const braking = input.brake && vLong > 0.5;
   if (tailGlow) {
@@ -872,9 +1111,8 @@ function updateCar(dt){
   });
 
   car.position.set(carState.pos.x, carState.y, carState.pos.z);
-  car.rotation.y = carState.angle;
+  car.rotation.set(roadPitch, carState.angle, 0, 'YXZ');
 
-  const spd = carState.velocity.length();
   const drifting = (Math.abs(vLat) > 3) && spd > 6;
   if (drifting) {
     driftScoreTimer += dt;
@@ -917,8 +1155,11 @@ function updateCar(dt){
     skidNoise.playbackRate.value = 0.8 + Math.min(1, spd/30) * 0.6;
   }
 
-  updateRoad(carState.pos.z);
-  cityGroup.position.set(carState.pos.x, carState.pos.y, carState.pos.z);
+  // Обновляем дорогу, деревья, фонари, город
+  updateRoadGeometry(carState.pos.z);
+  updateTrees(carState.pos.z);
+  updateLamps(carState.pos.z);
+  cityGroup.position.set(carState.pos.x, carState.y, carState.pos.z);
 }
 
 // ================= КАМЕРА =================
@@ -928,10 +1169,10 @@ const camTemp = new THREE.Vector3();
 
 function updateCamera(dt){
   const speed = carState.velocity.length();
-  const speedFactor = Math.min(1, speed / 35);
+  const speedFactor = Math.min(1, speed / 38);
 
-  const height = 6 + speedFactor * 2.5;
-  const back = 10 + speedFactor * 4;
+  const height = 6.2 + speedFactor * 2.2;
+  const back = 10.5 + speedFactor * 3.5;
 
   const t = roadTangentAt(carState.pos.z);
   const dirAngle = Math.atan2(t.x, t.z);
@@ -942,12 +1183,12 @@ function updateCamera(dt){
   const desiredZ = tz - Math.cos(dirAngle) * back;
 
   camTemp.set(desiredX, carState.y + height, desiredZ);
-  camPos.lerp(camTemp, Math.min(1, dt * 3.2));
+  camPos.lerp(camTemp, Math.min(1, dt * 3.4));
   camera.position.copy(camPos);
 
-  const lookX = carState.pos.x + Math.sin(dirAngle) * 3;
-  const lookZ = carState.pos.z + Math.cos(dirAngle) * 3;
-  camLook.lerp(new THREE.Vector3(lookX, carState.y + 1.2, lookZ), Math.min(1, dt * 4));
+  const lookX = carState.pos.x + Math.sin(dirAngle) * 4;
+  const lookZ = carState.pos.z + Math.cos(dirAngle) * 4;
+  camLook.lerp(new THREE.Vector3(lookX, carState.y + 1.1, lookZ), Math.min(1, dt * 4));
   camera.lookAt(camLook);
 }
 
@@ -958,10 +1199,10 @@ function updateSnow(dt){
     arr[i*3+1] -= snowVel[i]*dt;
     arr[i*3]   += Math.sin(t + i) * 0.03;
     arr[i*3+2] += Math.cos(t*0.7 + i) * 0.02;
-    if (arr[i*3+1] < 0){
-      arr[i*3+1] = 50;
-      arr[i*3]   = carState.pos.x + (Math.random()-0.5)*160;
-      arr[i*3+2] = carState.pos.z + (Math.random()-0.5)*160;
+    if (arr[i*3+1] < -10){
+      arr[i*3+1] = 55;
+      arr[i*3]   = carState.pos.x + (Math.random()-0.5)*180;
+      arr[i*3+2] = carState.pos.z + (Math.random()-0.5)*180;
     }
   }
   snowGeo.attributes.position.needsUpdate = true;
@@ -977,19 +1218,20 @@ function applyQuality() {
 const clock = new THREE.Clock();
 function animate(){
   const dt = Math.min(clock.getDelta(), 0.05);
-  updateCar(dt);
-  updateSkids();
-  updateSmoke(dt);
-  updateCamera(dt);
-  updateSnow(dt);
+  if (!crashed) {
+    updateCar(dt);
+    updateSkids();
+    updateSmoke(dt);
+    updateCamera(dt);
+    updateSnow(dt);
+  }
   renderer.render(scene, camera);
   requestAnimationFrame(animate);
 }
 
 resetCar();
-updateRoad(0);
 applyQuality();
-bodyMat.color.set(carColor);
+if (bodyMat) bodyMat.color.set(carColor);
 animate();
 
 addEventListener('resize', () => {
