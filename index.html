@@ -3,125 +3,294 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<title>Winter Drift: Mountain Pass</title>
+<title>Winter Drift — Mountain Pass</title>
 <style>
-  html, body { margin: 0; overflow: hidden; background: #05070d; touch-action: none; height: 100%; font-family: system-ui, -apple-system, sans-serif; color: #e8f1ff; }
+  :root {
+    --ui-bg: rgba(15, 20, 30, 0.72);
+    --ui-border: rgba(255, 255, 255, 0.16);
+    --accent: #ff6a3d;
+  }
+  html, body { margin: 0; overflow: hidden; background: #060910; touch-action: none; height: 100%; font-family: system-ui, -apple-system, sans-serif; color: #f0f5ff; user-select: none; -webkit-user-select: none; }
   canvas { display: block; }
-  #hud { position: fixed; left: 12px; top: 12px; font-size: 13px; text-shadow: 0 0 8px #000; pointer-events: none; z-index: 10; }
-  #speedo { position: fixed; left: 12px; bottom: 12px; font: 700 20px monospace; text-shadow: 0 0 8px #000; pointer-events: none; z-index: 10; }
-  #combo { position: fixed; left: 50%; top: 18%; transform: translateX(-50%); font: 900 28px system-ui; color: #ffe28a; text-shadow: 0 0 12px #000; pointer-events: none; z-index: 10; opacity: 0; transition: opacity .2s; }
-  #error { position: fixed; left: 12px; right: 12px; top: 40px; color: #ff6b6b; font: 12px monospace; background: rgba(0,0,0,.7); padding: 8px; border-radius: 6px; display: none; z-index: 60; white-space: pre-wrap; }
-  #radioInfo { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); font: 12px system-ui; color: #9fc6ff; text-shadow: 0 0 8px #000; pointer-events: none; z-index: 10; opacity: 0; transition: opacity .3s; }
 
-  /* Красная виньетка при аварии */
+  #error { position: fixed; left: 12px; right: 12px; top: 40px; color: #ff6b6b; font: 12px monospace; background: rgba(0,0,0,.8); padding: 8px; border-radius: 6px; display: none; z-index: 100; white-space: pre-wrap; }
+
+  /* ================= СТАРТОВОЕ МЕНЮ ================= */
+  #menuOverlay {
+    position: fixed; inset: 0; z-index: 90;
+    background: radial-gradient(ellipse at 50% 25%, rgba(60, 80, 110, 0.35), rgba(6, 9, 16, 0.92) 70%), linear-gradient(180deg, rgba(8,12,20,0.72) 0%, rgba(6,9,16,0.94) 100%);
+    display: flex; flex-direction: column; justify-content: space-between;
+    padding: 24px 28px; box-sizing: border-box;
+  }
+  #menuOverlay.hidden { display: none; }
+  .m-top { display: flex; justify-content: space-between; align-items: center; }
+  .m-logo {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 16px; border: 1px solid rgba(255,255,255,0.25); border-radius: 10px;
+    background: rgba(10,15,25,0.55); font-weight: 600; font-size: 16px;
+  }
+  .m-logo span { color: var(--accent); font-size: 18px; }
+  .m-center { display: flex; align-items: center; justify-content: center; gap: 44px; flex-wrap: wrap; text-align: center; }
+  .m-item {
+    display: flex; flex-direction: column; align-items: center; gap: 12px;
+    cursor: pointer; padding: 14px 18px; border-radius: 16px; transition: background 0.2s, transform 0.15s;
+  }
+  .m-item:hover, .m-item:active { background: rgba(255,255,255,0.06); transform: scale(1.03); }
+  .m-icon { font-size: 46px; line-height: 1; filter: drop-shadow(0 0 12px rgba(255,255,255,0.3)); }
+  .m-label { font-size: 13px; letter-spacing: 1.5px; text-transform: uppercase; color: #cfd8e8; }
+  .m-divider { width: 1px; height: 90px; background: linear-gradient(180deg, transparent, rgba(255,255,255,0.35), transparent); }
+  .m-temp-box { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .m-temp { font-size: 36px; font-weight: 300; }
+  .m-lang { font-size: 13px; color: #9fb0c8; }
+  .m-bottom { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; font-size: 13px; color: #b8c6dc; }
+  .m-bottom-left, .m-bottom-right { display: flex; align-items: center; gap: 16px; }
+  .m-pill {
+    display: flex; align-items: center; gap: 6px; padding: 6px 12px;
+    border-radius: 8px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); cursor: pointer;
+  }
+  .m-pill:hover { background: rgba(255,255,255,0.12); }
+  .m-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); display: inline-block; }
+
+  /* Модалки */
+  .modal-bg {
+    position: fixed; inset: 0; z-index: 95; background: rgba(4, 7, 12, 0.85);
+    display: none; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box;
+  }
+  .modal-bg.active { display: flex; }
+  .modal-card {
+    width: 100%; max-width: 420px; background: #0d1422; border: 1px solid #263654;
+    border-radius: 16px; padding: 20px; box-sizing: border-box;
+  }
+  .modal-card h2 { margin: 0 0 14px; font-size: 18px; }
+  .modal-card label { display: block; font-size: 12px; color: #8fa3c4; margin: 10px 0 4px; }
+  .modal-card input, .modal-card select {
+    width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #2e4268;
+    background: #080e1a; color: #eef4ff; font-size: 15px; box-sizing: border-box;
+  }
+  .modal-btn {
+    width: 100%; padding: 12px; border-radius: 8px; border: 0; font-weight: 700; font-size: 15px;
+    background: var(--accent); color: #fff; margin-top: 14px; cursor: pointer;
+  }
+  .modal-btn.sec { background: #20304d; }
+
+  /* ================= HUD ================= */
+  #hudTop {
+    position: fixed; top: 12px; left: 14px; right: 14px; z-index: 20;
+    display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none;
+  }
+  .hud-block { display: flex; flex-direction: column; gap: 4px; text-shadow: 0 2px 10px rgba(0,0,0,0.85); }
+  .hud-dist { font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .hud-record { font-size: 11px; letter-spacing: 0.8px; color: #b6c5db; text-transform: uppercase; }
+  .hud-bar { width: 190px; height: 3px; background: rgba(255,255,255,0.2); border-radius: 2px; overflow: hidden; margin-top: 2px; }
+  .hud-bar-fill { height: 100%; width: 20%; background: var(--accent); transition: width 0.3s; }
+
+  .hud-nav {
+    position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 20;
+    text-align: center; text-shadow: 0 2px 10px rgba(0,0,0,0.9); pointer-events: none;
+  }
+  .hud-nav-arrow { font-size: 20px; font-weight: 700; color: #fff; }
+  .hud-nav-dist { font-size: 15px; font-weight: 700; }
+  .hud-nav-speed { font-size: 11px; color: #cbd7ea; margin-top: 2px; }
+
+  #hudSpeedBox {
+    position: fixed; left: 18px; bottom: 112px; z-index: 20; pointer-events: none;
+    display: flex; align-items: baseline; gap: 8px; text-shadow: 0 2px 12px rgba(0,0,0,0.9);
+  }
+  #gearNum { font-size: 14px; color: #9eb2cc; border: 1px solid rgba(255,255,255,0.25); border-radius: 50%; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; }
+  #speedVal { font-size: 32px; font-weight: 700; }
+  #speedUnit { font-size: 13px; color: #9eb2cc; }
+
+  #combo {
+    position: fixed; left: 50%; top: 24%; transform: translateX(-50%);
+    font: 900 28px system-ui; color: #ffd166; text-shadow: 0 0 18px rgba(0,0,0,0.9);
+    pointer-events: none; z-index: 20; opacity: 0; transition: opacity 0.2s;
+  }
+  #radioToast {
+    position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
+    font-size: 12px; color: #cfe3ff; background: rgba(10,15,25,0.75);
+    border: 1px solid rgba(255,255,255,0.15); padding: 6px 14px; border-radius: 20px;
+    pointer-events: none; z-index: 20; opacity: 0; transition: opacity 0.3s;
+  }
+
+  /* ================= УПРАВЛЕНИЕ ================= */
+  .ctrl-btn {
+    position: fixed; z-index: 30; user-select: none; -webkit-user-select: none;
+    background: rgba(10, 16, 26, 0.68); border: 1.5px solid rgba(255, 255, 255, 0.28);
+    color: #eef4ff; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    border-radius: 16px; backdrop-filter: blur(8px);
+    box-shadow: 0 6px 22px rgba(0, 0, 0, 0.55); touch-action: none; font-weight: 600;
+  }
+  .ctrl-btn:active { background: rgba(255, 255, 255, 0.22); transform: scale(0.97); }
+  .ctrl-icon { font-size: 20px; line-height: 1; }
+  .ctrl-sub { font-size: 11px; color: #c6d4ea; margin-top: 3px; }
+
+  #btnLeft  { left: 16px;  bottom: 20px; width: 96px; height: 70px; }
+  #btnRight { left: 124px; bottom: 20px; width: 96px; height: 70px; }
+  #btnHand  { right: 222px; bottom: 20px; width: 92px; height: 70px; border-color: rgba(255, 106, 61, 0.5); }
+  #btnBrake { right: 120px; bottom: 20px; width: 92px; height: 70px; }
+  #btnGas   { right: 18px;  bottom: 20px; width: 92px; height: 76px; border-color: rgba(255, 255, 255, 0.45); }
+
+  .top-circle {
+    position: fixed; z-index: 30; width: 46px; height: 46px; border-radius: 50%;
+    background: rgba(10, 15, 25, 0.7); border: 1.5px solid rgba(255,255,255,0.26);
+    color: #fff; display: flex; align-items: center; justify-content: center;
+    font-size: 18px; backdrop-filter: blur(6px); touch-action: none; cursor: pointer;
+  }
+  .top-circle:active { background: rgba(255,255,255,0.25); }
+  #btnPause  { right: 16px; top: 16px; }
+  #btnRadio  { right: 70px; top: 16px; font-size: 15px; }
+  #btnNext   { right: 124px; top: 16px; font-size: 14px; }
+  #btnReset  { right: 178px; top: 16px; font-size: 13px; }
+
+  /* ================= АВАРИЯ ================= */
   #crashVignette {
-    position: fixed; inset: 0; pointer-events: none; z-index: 55; opacity: 0;
-    transition: opacity .4s ease;
-    background: radial-gradient(circle at center, rgba(0,0,0,0) 38%, rgba(120,0,0,.55) 72%, rgba(180,0,0,.92) 100%);
-    box-shadow: inset 0 0 120px 40px rgba(180,0,0,.85);
+    position: fixed; inset: 0; pointer-events: none; z-index: 55; opacity: 0; transition: opacity 0.4s;
+    background: radial-gradient(circle at center, transparent 38%, rgba(160, 0, 0, 0.65) 78%, rgba(220, 0, 0, 0.96) 100%);
+    box-shadow: inset 0 0 150px 55px rgba(200, 0, 0, 0.88);
   }
   #crashVignette.active { opacity: 1; }
-
-  /* Экран аварии */
   #crashScreen {
-    position: fixed; inset: 0; z-index: 70; display: none;
+    position: fixed; inset: 0; z-index: 75; display: none;
     align-items: center; justify-content: center; flex-direction: column;
-    background: rgba(25, 0, 0, .55); backdrop-filter: blur(3px);
-    padding: 20px; box-sizing: border-box; text-align: center;
+    background: rgba(20, 0, 0, 0.55); backdrop-filter: blur(4px); text-align: center; padding: 20px;
   }
   #crashScreen.active { display: flex; }
-  .crash-title {
-    font-size: 44px; font-weight: 900; letter-spacing: 3px; color: #ff3b3b;
-    text-shadow: 0 0 28px rgba(255, 40, 40, .9), 0 4px 0 #4a0000;
-    margin-bottom: 6px;
-  }
-  .crash-sub { font-size: 15px; color: #ffd0d0; letter-spacing: 2px; margin-bottom: 22px; }
-  .crash-score { font-size: 18px; color: #fff; margin-bottom: 24px; }
+  .crash-title { font-size: 40px; font-weight: 900; letter-spacing: 4px; color: #ff3b3b; text-shadow: 0 0 30px rgba(255,0,0,0.9); }
+  .crash-sub { font-size: 14px; color: #ffcaca; letter-spacing: 2px; margin: 6px 0 18px; }
+  .crash-score { font-size: 18px; margin-bottom: 22px; }
   .crash-btn {
-    padding: 14px 38px; border-radius: 12px; border: 0; font-weight: 800; font-size: 18px;
-    background: linear-gradient(90deg, #c81e1e, #ff4444); color: #fff;
-    box-shadow: 0 8px 30px rgba(255, 50, 50, .45); cursor: pointer;
+    padding: 14px 36px; border-radius: 12px; border: 0; font-weight: 800; font-size: 17px;
+    background: linear-gradient(90deg, #c81e1e, #ff4747); color: #fff; cursor: pointer;
   }
-
-  .btn {
-    position: fixed; z-index: 30; user-select: none; -webkit-user-select: none;
-    background: rgba(255,255,255,.14); border: 2px solid rgba(255,255,255,.45);
-    color: #fff; font: 700 18px system-ui; display: flex; align-items: center; justify-content: center;
-    border-radius: 50%; width: 78px; height: 78px; backdrop-filter: blur(6px);
-    box-shadow: 0 0 12px rgba(0,0,0,.5); touch-action: none;
-  }
-  .btn:active { background: rgba(255,255,255,.35); }
-  #left   { left: 20px;  bottom: 24px; }
-  #right  { left: 116px; bottom: 24px; }
-  #gas    { right: 20px;  bottom: 24px; }
-  #brake  { right: 116px; bottom: 24px; }
-  #hand   { right: 20px; bottom: 120px; width: 64px; height: 64px; font-size: 12px; }
-  #menuBtn { right: 20px; top: 20px; width: 52px; height: 52px; font-size: 12px; }
-  #reset  { right: 80px; top: 20px; width: 52px; height: 52px; font-size: 12px; }
-  #radioBtn { right: 140px; top: 20px; width: 52px; height: 52px; font-size: 16px; }
-  #nextStationBtn { right: 200px; top: 20px; width: 52px; height: 52px; font-size: 14px; }
-
-  #overlay {
-    position: fixed; inset: 0; background: radial-gradient(circle at 50% 35%, rgba(15,25,45,.78), rgba(3,5,10,.96));
-    z-index: 80; display: flex; align-items: center; justify-content: center; flex-direction: column;
-    gap: 14px; padding: 16px; box-sizing: border-box;
-  }
-  #overlay.hidden { display: none; }
-  .panel {
-    width: 100%; max-width: 440px; background: rgba(14,22,38,.9); border: 1px solid #2c4068;
-    border-radius: 18px; padding: 20px; box-sizing: border-box;
-    box-shadow: 0 18px 50px rgba(0,0,0,.7), 0 0 0 1px rgba(120,170,255,.1) inset;
-  }
-  .title {
-    font-size: 28px; font-weight: 900; letter-spacing: 1px; line-height: 1.05; margin: 0 0 4px;
-    background: linear-gradient(90deg, #fff, #8fc4ff 60%, #4f9dff);
-    -webkit-background-clip: text; background-clip: text; color: transparent;
-    text-shadow: 0 0 22px rgba(80,160,255,.35);
-  }
-  .subtitle { font-size: 12px; color: #8fa8cf; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 14px; }
-  .panel h2 { margin: 12px 0 6px; font-size: 13px; color: #9fb7e0; font-weight: 600; }
-  input, select {
-    width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid #334a70;
-    background: #0b1220; color: #e6efff; font-size: 16px; box-sizing: border-box; margin-bottom: 6px;
-  }
-  button {
-    width: 100%; padding: 13px; border-radius: 10px; border: 0; font-weight: 800; font-size: 16px;
-    background: linear-gradient(90deg, #2d6bff, #4f9dff); color: #fff; margin-top: 8px;
-    box-shadow: 0 6px 20px rgba(45,107,255,.35);
-  }
-  button.sec { background: #223452; box-shadow: none; }
-  .row { display: flex; justify-content: space-between; font-size: 13px; padding: 4px 0; border-bottom: 1px solid #1e2b44; }
-  .row:last-child { border: 0; }
-  .badge { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: rgba(80,160,255,.18); color: #9fc6ff; border: 1px solid rgba(80,160,255,.3); }
 </style>
 </head>
 <body>
-<div id="hud">Winter Drift</div>
-<div id="speedo">0 км/ч</div>
-<div id="combo"></div>
 <div id="error"></div>
-<div id="radioInfo"></div>
-<div id="crashVignette"></div>
 
+<!-- ================= СТАРТОВОЕ МЕНЮ ================= -->
+<div id="menuOverlay">
+  <div class="m-top">
+    <div class="m-logo"><span>♪</span> Winter Drift</div>
+  </div>
+
+  <div class="m-center">
+    <div class="m-item" id="menuPlayBtn">
+      <div class="m-icon">∞</div>
+      <div class="m-label">Бесконечное ралли</div>
+    </div>
+    <div class="m-divider"></div>
+    <div class="m-temp-box">
+      <div class="m-temp">-34°</div>
+      <div class="m-lang">🌐 РУС ▾</div>
+    </div>
+    <div class="m-divider"></div>
+    <div class="m-item" id="menuSettingsBtn">
+      <div class="m-icon">≫</div>
+      <div class="m-label">Настройки</div>
+    </div>
+  </div>
+
+  <div class="m-bottom">
+    <div class="m-bottom-left">
+      <div class="m-pill" id="menuSettingsBtn2">☰ Настройки</div>
+    </div>
+    <div class="m-bottom-right">
+      <div class="m-pill" id="menuScoresBtn">🏆 Таблица рекордов</div>
+      <div class="m-pill"><span class="m-dot"></span> Режим: Ночь</div>
+    </div>
+  </div>
+</div>
+
+<!-- НАСТРОЙКИ -->
+<div class="modal-bg" id="settingsModal">
+  <div class="modal-card">
+    <h2>Настройки и игрок</h2>
+    <label>Имя игрока</label>
+    <input id="nameInput" maxlength="16" placeholder="Введи ник" />
+    <label>Цвет машины</label>
+    <select id="colorInput">
+      <option value="#d41818">Красный</option>
+      <option value="#1e6bff">Синий</option>
+      <option value="#e8c21a">Жёлтый</option>
+      <option value="#222222">Чёрный</option>
+      <option value="#eeeeee">Белый</option>
+    </select>
+    <label>Качество графики</label>
+    <select id="qualityInput">
+      <option value="low">Низкое</option>
+      <option value="medium">Среднее</option>
+      <option value="high">Высокое</option>
+    </select>
+    <button class="modal-btn" id="settingsSaveBtn">Сохранить</button>
+    <button class="modal-btn sec" id="settingsCloseBtn">Закрыть</button>
+  </div>
+</div>
+
+<!-- ТАБЛИЦА РЕКОРДОВ -->
+<div class="modal-bg" id="scoresModal">
+  <div class="modal-card">
+    <h2>🏆 Таблица рекордов</h2>
+    <div id="scoresList" style="margin:12px 0;font-size:14px;color:#dbe7ff;"></div>
+    <button class="modal-btn sec" id="scoresCloseBtn">Закрыть</button>
+  </div>
+</div>
+
+<!-- ПАУЗА -->
+<div class="modal-bg" id="pauseModal">
+  <div class="modal-card">
+    <h2>Пауза</h2>
+    <div id="pauseInfo" style="font-size:14px;color:#b6c5db;margin-bottom:14px;"></div>
+    <button class="modal-btn" id="resumeBtn">Продолжить</button>
+    <button class="modal-btn sec" id="toMenuBtn">В главное меню</button>
+  </div>
+</div>
+
+<!-- ================= HUD ================= -->
+<div id="hudTop">
+  <div class="hud-block">
+    <div class="hud-dist">∞ <span id="hudDist">0 м</span></div>
+    <div class="hud-bar"><div class="hud-bar-fill" id="hudBarFill"></div></div>
+    <div class="hud-record">РЕКОРД: <span id="hudRecord">0 м</span></div>
+  </div>
+  <div class="hud-block" style="align-items:flex-end">
+    <div class="hud-dist" id="hudScore">0 очк.</div>
+  </div>
+</div>
+
+<div class="hud-nav">
+  <div class="hud-nav-arrow" id="navArrow">↗</div>
+  <div class="hud-nav-dist" id="navDist">95 м</div>
+  <div class="hud-nav-speed" id="navSpeed">~ 100 км/ч</div>
+</div>
+
+<div id="hudSpeedBox">
+  <span id="gearNum">1</span>
+  <span id="speedVal">0</span>
+  <span id="speedUnit">км/ч</span>
+</div>
+
+<div id="combo"></div>
+<div id="radioToast"></div>
+
+<!-- ================= УПРАВЛЕНИЕ ================= -->
+<div class="ctrl-btn" id="btnLeft"><div class="ctrl-icon">❮</div></div>
+<div class="ctrl-btn" id="btnRight"><div class="ctrl-icon">❯</div></div>
+<div class="ctrl-btn" id="btnHand"><div class="ctrl-icon">(P)</div><div class="ctrl-sub">Ручник</div></div>
+<div class="ctrl-btn" id="btnBrake"><div class="ctrl-icon">⤓</div><div class="ctrl-sub">Тормоз</div></div>
+<div class="ctrl-btn" id="btnGas"><div class="ctrl-icon">⌃</div><div class="ctrl-sub">Газ</div></div>
+
+<div class="top-circle" id="btnPause">❚❚</div>
+<div class="top-circle" id="btnRadio">📻</div>
+<div class="top-circle" id="btnNext">⏭</div>
+<div class="top-circle" id="btnReset">R</div>
+
+<!-- ================= АВАРИЯ ================= -->
+<div id="crashVignette"></div>
 <div id="crashScreen">
   <div class="crash-title">АВАРИЯ</div>
   <div class="crash-sub">ВЫ РАЗБИЛИСЬ О ДЕРЕВО</div>
   <div class="crash-score" id="crashScore">Очки: 0</div>
   <button class="crash-btn" id="crashRestartBtn">НАЧАТЬ ЗАНОВО</button>
-</div>
-
-<div class="btn" id="left">◀</div>
-<div class="btn" id="right">▶</div>
-<div class="btn" id="gas">▲</div>
-<div class="btn" id="brake">▼</div>
-<div class="btn" id="hand">РУЧ</div>
-<div class="btn" id="menuBtn">☰</div>
-<div class="btn" id="reset">R</div>
-<div class="btn" id="radioBtn">📻</div>
-<div class="btn" id="nextStationBtn">⏭</div>
-
-<div id="overlay">
-  <div class="panel" id="panel"></div>
 </div>
 
 <script>
@@ -144,128 +313,115 @@ window.addEventListener('unhandledrejection', e => {
 <script type="module">
 import * as THREE from 'three';
 
-// ================= SETTINGS =================
+// ================= НАСТРОЙКИ =================
 const LS_NAME = 'wd_name';
 const LS_SCORES = 'wd_scores';
-const LS_SCORE = 'wd_my_score';
+const LS_RECORD = 'wd_record';
 const LS_COLOR = 'wd_color';
 const LS_QUALITY = 'wd_quality';
 
-const overlay = document.getElementById('overlay');
-const panel = document.getElementById('panel');
-const hud = document.getElementById('hud');
-const speedoEl = document.getElementById('speedo');
-const comboEl = document.getElementById('combo');
-const radioInfoEl = document.getElementById('radioInfo');
-const crashVignette = document.getElementById('crashVignette');
-const crashScreen = document.getElementById('crashScreen');
-const crashScoreEl = document.getElementById('crashScore');
-
-let playerName = localStorage.getItem(LS_NAME) || '';
-let myScore = Number(localStorage.getItem(LS_SCORE) || 0);
+let playerName = localStorage.getItem(LS_NAME) || 'Пуся';
+let bestDist = Number(localStorage.getItem(LS_RECORD) || 0);
 let carColor = localStorage.getItem(LS_COLOR) || '#d41818';
 let quality = localStorage.getItem(LS_QUALITY) || 'medium';
+let myScore = 0;
+let currentDist = 0;
 let radioOn = false;
 let crashed = false;
+let paused = false;
+let gameStarted = false;
 
 const QUALITY_PRESETS = {
-  low:    { snow: 600,  pixelRatio: 1.0 },
-  medium: { snow: 1200, pixelRatio: 1.5 },
-  high:   { snow: 2000, pixelRatio: 2.0 }
+  low:    { snow: 600,  pixelRatio: 1.0, treeStep: 12 },
+  medium: { snow: 1200, pixelRatio: 1.5, treeStep: 9 },
+  high:   { snow: 2000, pixelRatio: 2.0, treeStep: 7 }
 };
 
+const el = id => document.getElementById(id);
+const menuOverlay = el('menuOverlay');
+const settingsModal = el('settingsModal');
+const scoresModal = el('scoresModal');
+const pauseModal = el('pauseModal');
+const crashScreen = el('crashScreen');
+const crashVignette = el('crashVignette');
+const comboEl = el('combo');
+const radioToast = el('radioToast');
+const hudDist = el('hudDist');
+const hudScore = el('hudScore');
+const hudRecord = el('hudRecord');
+const hudBarFill = el('hudBarFill');
+const navArrow = el('navArrow');
+const navDist = el('navDist');
+const navSpeed = el('navSpeed');
+const speedVal = el('speedVal');
+const gearNum = el('gearNum');
+
 function loadScores() {
-  try { return JSON.parse(localStorage.getItem(LS_SCORES) || '{}'); }
-  catch { return {}; }
+  try { return JSON.parse(localStorage.getItem(LS_SCORES) || '{}'); } catch { return {}; }
 }
-function saveScores(obj) { localStorage.setItem(LS_SCORES, JSON.stringify(obj)); }
 function submitScore(name, score) {
   const all = loadScores();
   if (!all[name] || all[name] < score) all[name] = Math.floor(score);
-  saveScores(all);
+  localStorage.setItem(LS_SCORES, JSON.stringify(all));
 }
 
-function showMainMenu() {
-  panel.innerHTML = `
-    <div class="title">WINTER DRIFT<br>MOUNTAIN PASS</div>
-    <div class="subtitle">Ночной серпантин · дрифт · снег</div>
-    <span class="badge">Локальный рейтинг</span>
-    <h2>Имя игрока</h2>
-    <input id="nameInput" maxlength="16" placeholder="Введи ник" value="${playerName.replace(/"/g,'&quot;')}" />
-    <h2>Цвет машины</h2>
-    <select id="colorInput">
-      <option value="#d41818" ${carColor==='#d41818'?'selected':''}>Красный</option>
-      <option value="#1e6bff" ${carColor==='#1e6bff'?'selected':''}>Синий</option>
-      <option value="#e8c21a" ${carColor==='#e8c21a'?'selected':''}>Жёлтый</option>
-      <option value="#222222" ${carColor==='#222222'?'selected':''}>Чёрный</option>
-      <option value="#eeeeee" ${carColor==='#eeeeee'?'selected':''}>Белый</option>
-    </select>
-    <h2>Качество</h2>
-    <select id="qualityInput">
-      <option value="low" ${quality==='low'?'selected':''}>Низкое</option>
-      <option value="medium" ${quality==='medium'?'selected':''}>Среднее</option>
-      <option value="high" ${quality==='high'?'selected':''}>Высокое</option>
-    </select>
-    <button id="playBtn">Играть</button>
-    <button id="scoresBtn" class="sec">Таблица лидеров</button>
-    <h2>Рекорд: ${Math.floor(myScore)}</h2>
-  `;
-  overlay.classList.remove('hidden');
-  document.getElementById('playBtn').onclick = () => {
-    const v = document.getElementById('nameInput').value.trim();
-    if (!v) return;
-    playerName = v;
-    carColor = document.getElementById('colorInput').value;
-    quality = document.getElementById('qualityInput').value;
-    localStorage.setItem(LS_NAME, v);
-    localStorage.setItem(LS_COLOR, carColor);
-    localStorage.setItem(LS_QUALITY, quality);
-    applyQuality();
-    if (bodyMat) bodyMat.color.set(carColor);
-    overlay.classList.add('hidden');
-    resetCar();
-    initAudio();
-  };
-  document.getElementById('scoresBtn').onclick = showScores;
-}
+el('nameInput').value = playerName;
+el('colorInput').value = carColor;
+el('qualityInput').value = quality;
+hudRecord.textContent = Math.floor(bestDist) + ' м';
 
-function showScores() {
+el('menuSettingsBtn').onclick = () => settingsModal.classList.add('active');
+el('menuSettingsBtn2').onclick = () => settingsModal.classList.add('active');
+el('settingsCloseBtn').onclick = () => settingsModal.classList.remove('active');
+el('settingsSaveBtn').onclick = () => {
+  playerName = el('nameInput').value.trim() || 'Гонщик';
+  carColor = el('colorInput').value;
+  quality = el('qualityInput').value;
+  localStorage.setItem(LS_NAME, playerName);
+  localStorage.setItem(LS_COLOR, carColor);
+  localStorage.setItem(LS_QUALITY, quality);
+  applyQuality();
+  if (bodyMat) bodyMat.color.set(carColor);
+  settingsModal.classList.remove('active');
+};
+
+el('menuScoresBtn').onclick = () => {
   const all = loadScores();
   const entries = Object.entries(all).sort((a,b) => b[1]-a[1]).slice(0, 10);
-  panel.innerHTML = `
-    <div class="title">LEADERBOARD</div>
-    <div class="subtitle">Лучшие дрифтеры горного серпантина</div>
-    ${entries.length ? entries.map(([n,s],i)=>`<div class="row"><span>${i+1}. ${n}</span><b>${s}</b></div>`).join('') : '<div>Пока пусто</div>'}
-    <button id="backBtn">Назад</button>
-  `;
-  document.getElementById('backBtn').onclick = showMainMenu;
-}
+  el('scoresList').innerHTML = entries.length
+    ? entries.map(([n,s],i)=>`<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #1e2b44"><span>${i+1}. ${n}</span><b>${s}</b></div>`).join('')
+    : '<div>Пока пусто</div>';
+  scoresModal.classList.add('active');
+};
+el('scoresCloseBtn').onclick = () => scoresModal.classList.remove('active');
 
-function showPause() {
-  if (crashed) return;
-  panel.innerHTML = `
-    <div class="title">PAUSED</div>
-    <div class="subtitle">Игрок: ${playerName || 'гость'}</div>
-    <div class="row"><span>Очки</span><b>${Math.floor(myScore)}</b></div>
-    <button id="resumeBtn">Продолжить</button>
-    <button id="menuBtn2" class="sec">В главное меню</button>
-  `;
-  overlay.classList.remove('hidden');
-  document.getElementById('resumeBtn').onclick = () => overlay.classList.add('hidden');
-  document.getElementById('menuBtn2').onclick = showMainMenu;
-}
+el('menuPlayBtn').onclick = () => {
+  menuOverlay.classList.add('hidden');
+  gameStarted = true;
+  resetCar();
+  initAudio();
+};
 
-document.getElementById('menuBtn').addEventListener('click', showPause);
-document.getElementById('menuBtn').addEventListener('touchstart', e => { e.preventDefault(); showPause(); }, { passive:false });
-
-if (!playerName) showMainMenu(); else overlay.classList.add('hidden');
+el('btnPause').onclick = () => {
+  if (crashed || !gameStarted) return;
+  paused = true;
+  el('pauseInfo').textContent = `Игрок: ${playerName} · Очки: ${Math.floor(myScore)} · Дистанция: ${Math.floor(currentDist)} м`;
+  pauseModal.classList.add('active');
+};
+el('resumeBtn').onclick = () => { paused = false; pauseModal.classList.remove('active'); };
+el('toMenuBtn').onclick = () => {
+  paused = false;
+  pauseModal.classList.remove('active');
+  menuOverlay.classList.remove('hidden');
+  gameStarted = false;
+};
 
 // ================= THREE =================
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x060912);
-scene.fog = new THREE.FogExp2(0x080e1a, 0.006);
+scene.background = new THREE.Color(0x050810);
+scene.fog = new THREE.FogExp2(0x070c18, 0.008);
 
-const camera = new THREE.PerspectiveCamera(58, innerWidth/innerHeight, 0.1, 800);
+const camera = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, 0.1, 600);
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setSize(innerWidth, innerHeight);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
@@ -274,9 +430,9 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.35;
 document.body.appendChild(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0x8898c0, 0x1c2436, 1.35));
-const moon = new THREE.DirectionalLight(0xc8d8ff, 1.2);
-moon.position.set(-40, 80, 30);
+scene.add(new THREE.HemisphereLight(0x6b85b8, 0x111826, 1.3));
+const moon = new THREE.DirectionalLight(0xa8c0ff, 1.1);
+moon.position.set(-30, 60, 40);
 scene.add(moon);
 
 // ================= ТЕКСТУРЫ =================
@@ -285,291 +441,228 @@ function makeSnowflakeTexture() {
   const ctx = c.getContext('2d');
   const g = ctx.createRadialGradient(16,16,0,16,16,16);
   g.addColorStop(0, 'rgba(255,255,255,1)');
-  g.addColorStop(0.6, 'rgba(255,255,255,0.8)');
+  g.addColorStop(0.55, 'rgba(255,255,255,0.85)');
   g.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = g; ctx.fillRect(0,0,32,32);
   return new THREE.CanvasTexture(c);
 }
 const snowTex = makeSnowflakeTexture();
 
-// ================= ПАРАМЕТРЫ ДОРОГИ =================
-const ROAD_W = 18.0; // ШИРОКАЯ ДОРОГА
-const AHEAD = 260;
-const BEHIND = 60;
+// ================= ДОРОГА =================
+const ROAD_W = 16.0;
+const AHEAD = 220;
+const BEHIND = 40;
+const NUM_SAMPLES = 150;
 
-// Плавная математическая кривая серпантина
 function roadCenterAt(s) {
-  const x = Math.sin(s * 0.0075) * 48 + Math.sin(s * 0.019) * 14;
-  const y = Math.sin(s * 0.0055) * 10 + Math.sin(s * 0.014) * 2.5 + 6;
+  const x = Math.sin(s * 0.008) * 42 + Math.sin(s * 0.019) * 12;
+  const y = Math.sin(s * 0.006) * 7 + Math.sin(s * 0.015) * 2 + 5;
   return { x, y };
 }
 function roadTangentAt(s) {
-  const e = 0.8;
+  const e = 0.6;
   const p0 = roadCenterAt(s - e);
   const p1 = roadCenterAt(s + e);
   const dx = p1.x - p0.x, dy = p1.y - p0.y;
   const len = Math.hypot(dx, 2*e);
-  return { x: dx / len, z: (2*e) / len, y: dy / len };
+  return { x: dx/len, z: (2*e)/len, y: dy/len };
 }
 
-// ================= ЦЕЛЬНАЯ ЛЕНТА ДОРОГИ (экструзия) =================
-// Вместо отдельных кусков с зазорами делаем единый буфер геометрии,
-// который обновляется при движении машины.
-const SEG_LEN = 4.0;
-const NUM_STRIP_SEGS = Math.ceil((AHEAD + BEHIND) / SEG_LEN);
-const ROAD_VERTS_PER_ROW = 8; // поперечные точки: левая обочина, левая линия, асфальт..., правая
-
-const roadGeo = new THREE.BufferGeometry();
-const roadPositions = new Float32Array((NUM_STRIP_SEGS + 1) * 6 * 3); // 2 полосы (асфальт) на сегмент
-const roadIndices = [];
-
-// Проще и красивее: центральный асфальт (1 лента) + левая/правая разметка + обочины
-// Сделаем 3 буфера: асфальт (широкий), левая белая линия, правая белая линия
-function createRibbonBuffers(numSegs) {
-  const asphaltPos = new Float32Array(numSegs * 2 * 3);
-  const asphaltIdx = new Uint32Array(numSegs * 6);
-  const linePos = new Float32Array(numSegs * 2 * 3);
-  const lineIdx = new Uint32Array(numSegs * 6);
-
+function createRibbon(numSegs) {
+  const pos = new Float32Array(numSegs * 2 * 3);
+  const idx = new Uint32Array(numSegs * 6);
   for (let i = 0; i < numSegs; i++) {
-    const v = i * 2;
-    const o = i * 6;
-    asphaltIdx[o+0] = v;   asphaltIdx[o+1] = v+2; asphaltIdx[o+2] = v+1;
-    asphaltIdx[o+3] = v+1; asphaltIdx[o+4] = v+2; asphaltIdx[o+5] = v+3;
-
-    lineIdx[o+0] = v;   lineIdx[o+1] = v+2; lineIdx[o+2] = v+1;
-    lineIdx[o+3] = v+1; lineIdx[o+4] = v+2; lineIdx[o+5] = v+3;
+    const v = i * 2, o = i * 6;
+    idx[o] = v; idx[o+1] = v+2; idx[o+2] = v+1;
+    idx[o+3] = v+1; idx[o+4] = v+2; idx[o+5] = v+3;
   }
-
-  const aGeo = new THREE.BufferGeometry();
-  aGeo.setAttribute('position', new THREE.BufferAttribute(asphaltPos, 3));
-  aGeo.setIndex(new THREE.BufferAttribute(asphaltIdx, 1));
-
-  const lGeo = new THREE.BufferGeometry();
-  lGeo.setAttribute('position', new THREE.BufferAttribute(linePos, 3));
-  lGeo.setIndex(new THREE.BufferAttribute(lineIdx, 1));
-
-  return { asphaltGeo: aGeo, lineGeo: lGeo, asphaltPos, linePos, asphaltIdx, lineIdx };
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setIndex(new THREE.BufferAttribute(idx, 1));
+  return { geo: g, pos };
 }
 
-const NUM_SAMPLES = 160;
-const roadRibbons = createRibbonBuffers(NUM_SAMPLES);
-const roadAsphaltMat = new THREE.MeshStandardMaterial({ color: 0x2a2e38, roughness: 0.88, side: THREE.DoubleSide });
-const roadLineMat = new THREE.MeshBasicMaterial({ color: 0xf4f8ff, side: THREE.DoubleSide });
+const asphaltRibbon = createRibbon(NUM_SAMPLES);
+const centerLineRibbon = createRibbon(NUM_SAMPLES);
+const leftLineRibbon = createRibbon(NUM_SAMPLES);
+const rightLineRibbon = createRibbon(NUM_SAMPLES);
+const leftBankRibbon = createRibbon(NUM_SAMPLES);
+const rightBankRibbon = createRibbon(NUM_SAMPLES);
 
-const roadAsphaltMesh = new THREE.Mesh(roadRibbons.asphaltGeo, roadAsphaltMat);
-roadAsphaltMesh.frustumCulled = false;
-scene.add(roadAsphaltMesh);
+const roadAsphaltMat = new THREE.MeshStandardMaterial({ color: 0x252b38, roughness: 0.85, metalness: 0.1, side: THREE.DoubleSide });
+const roadLineMat = new THREE.MeshBasicMaterial({ color: 0xf2f6ff, side: THREE.DoubleSide });
+const snowBankMat = new THREE.MeshStandardMaterial({ color: 0xcdd9ee, roughness: 0.92, side: THREE.DoubleSide });
 
-// Разметка: центральная и две боковые — сделаем 3 отдельных меша
-const lineCenterRibbons = createRibbonBuffers(NUM_SAMPLES);
-const lineLeftRibbons = createRibbonBuffers(NUM_SAMPLES);
-const lineRightRibbons = createRibbonBuffers(NUM_SAMPLES);
-
-const lineCenterMesh = new THREE.Mesh(lineCenterRibbons.lineGeo, roadLineMat);
-const lineLeftMesh = new THREE.Mesh(lineLeftRibbons.lineGeo, roadLineMat);
-const lineRightMesh = new THREE.Mesh(lineRightRibbons.lineGeo, roadLineMat);
-lineCenterMesh.frustumCulled = false;
-lineLeftMesh.frustumCulled = false;
-lineRightMesh.frustumCulled = false;
-scene.add(lineCenterMesh, lineLeftMesh, lineRightMesh);
-
-// Обочины (снежные откосы)
-const snowBankMat = new THREE.MeshStandardMaterial({ color: 0xdfe8f8, roughness: 0.95, side: THREE.DoubleSide });
-const bankLeftRibbon = createRibbonBuffers(NUM_SAMPLES);
-const bankRightRibbon = createRibbonBuffers(NUM_SAMPLES);
-const bankLeftMesh = new THREE.Mesh(bankLeftRibbon.asphaltGeo, snowBankMat);
-const bankRightMesh = new THREE.Mesh(bankRightRibbon.asphaltGeo, snowBankMat);
-bankLeftMesh.frustumCulled = false;
-bankRightMesh.frustumCulled = false;
-scene.add(bankLeftMesh, bankRightMesh);
+const roadMeshes = [
+  new THREE.Mesh(asphaltRibbon.geo, roadAsphaltMat),
+  new THREE.Mesh(centerLineRibbon.geo, roadLineMat),
+  new THREE.Mesh(leftLineRibbon.geo, roadLineMat),
+  new THREE.Mesh(rightLineRibbon.geo, roadLineMat),
+  new THREE.Mesh(leftBankRibbon.geo, snowBankMat),
+  new THREE.Mesh(rightBankRibbon.geo, snowBankMat)
+];
+roadMeshes.forEach(m => { m.frustumCulled = false; scene.add(m); });
 
 function updateRoadGeometry(carZ) {
   const startS = carZ - BEHIND;
   const step = (AHEAD + BEHIND) / NUM_SAMPLES;
-
-  const aPos = roadRibbons.asphaltPos;
-  const cPos = lineCenterRibbons.linePos;
-  const lPos = lineLeftRibbons.linePos;
-  const rPos = lineRightRibbons.linePos;
-  const blPos = bankLeftRibbon.asphaltPos;
-  const brPos = bankRightRibbon.asphaltPos;
-
   const hw = ROAD_W / 2;
-  const lineW = 0.25;
+  const lw = 0.22;
 
   for (let i = 0; i < NUM_SAMPLES; i++) {
     const s0 = startS + i * step;
     const s1 = startS + (i + 1) * step;
-
-    const c0 = roadCenterAt(s0);
-    const c1 = roadCenterAt(s1);
-    const t0 = roadTangentAt(s0);
-    const t1 = roadTangentAt(s1);
-
-    // нормаль в горизонтальной плоскости (перпендикуляр к касательной)
+    const c0 = roadCenterAt(s0), c1 = roadCenterAt(s1);
+    const t0 = roadTangentAt(s0), t1 = roadTangentAt(s1);
     const nx0 = t0.z, nz0 = -t0.x;
     const nx1 = t1.z, nz1 = -t1.x;
+    const o = i * 6;
 
-    // Асфальт (широкий)
-    const a0 = i * 6;
-    aPos[a0+0] = c0.x - nx0 * hw; aPos[a0+1] = c0.y + 0.02; aPos[a0+2] = s0;
-    aPos[a0+3] = c0.x + nx0 * hw; aPos[a0+4] = c0.y + 0.02; aPos[a0+5] = s0;
-    aPos[a0+6] = c1.x - nx1 * hw; aPos[a0+7] = c1.y + 0.02; aPos[a0+8] = s1;
-    aPos[a0+9] = c1.x + nx1 * hw; aPos[a0+10] = c1.y + 0.02; aPos[a0+11] = s1;
+    let p = asphaltRibbon.pos;
+    p[o+0] = c0.x - nx0*hw; p[o+1] = c0.y + 0.02; p[o+2] = s0;
+    p[o+3] = c0.x + nx0*hw; p[o+4] = c0.y + 0.02; p[o+5] = s0;
+    p[o+6] = c1.x - nx1*hw; p[o+7] = c1.y + 0.02; p[o+8] = s1;
+    p[o+9] = c1.x + nx1*hw; p[o+10] = c1.y + 0.02; p[o+11] = s1;
 
-    // Центральная линия (двойная сплошная/пунктир)
-    const lc0 = i * 6;
-    cPos[lc0+0] = c0.x - nx0 * lineW; cPos[lc0+1] = c0.y + 0.04; cPos[lc0+2] = s0;
-    cPos[lc0+3] = c0.x + nx0 * lineW; cPos[lc0+4] = c0.y + 0.04; cPos[lc0+5] = s0;
-    cPos[lc0+6] = c1.x - nx1 * lineW; cPos[lc0+7] = c1.y + 0.04; cPos[lc0+8] = s1;
-    cPos[lc0+9] = c1.x + nx1 * lineW; cPos[lc0+10] = c1.y + 0.04; cPos[lc0+11] = s1;
+    p = centerLineRibbon.pos;
+    p[o+0] = c0.x - nx0*lw; p[o+1] = c0.y + 0.04; p[o+2] = s0;
+    p[o+3] = c0.x + nx0*lw; p[o+4] = c0.y + 0.04; p[o+5] = s0;
+    p[o+6] = c1.x - nx1*lw; p[o+7] = c1.y + 0.04; p[o+8] = s1;
+    p[o+9] = c1.x + nx1*lw; p[o+10] = c1.y + 0.04; p[o+11] = s1;
 
-    // Левая краевая
     const offL = -hw + 1.2;
-    lPos[lc0+0] = c0.x + nx0 * (offL - lineW); lPos[lc0+1] = c0.y + 0.04; lPos[lc0+2] = s0;
-    lPos[lc0+3] = c0.x + nx0 * (offL + lineW); lPos[lc0+4] = c0.y + 0.04; lPos[lc0+5] = s0;
-    lPos[lc0+6] = c1.x + nx1 * (offL - lineW); lPos[lc0+7] = c1.y + 0.04; lPos[lc0+8] = s1;
-    lPos[lc0+9] = c1.x + nx1 * (offL + lineW); lPos[lc0+10] = c1.y + 0.04; lPos[lc0+11] = s1;
+    p = leftLineRibbon.pos;
+    p[o+0] = c0.x + nx0*(offL - lw); p[o+1] = c0.y + 0.04; p[o+2] = s0;
+    p[o+3] = c0.x + nx0*(offL + lw); p[o+4] = c0.y + 0.04; p[o+5] = s0;
+    p[o+6] = c1.x + nx1*(offL - lw); p[o+7] = c1.y + 0.04; p[o+8] = s1;
+    p[o+9] = c1.x + nx1*(offL + lw); p[o+10] = c1.y + 0.04; p[o+11] = s1;
 
-    // Правая краевая
     const offR = hw - 1.2;
-    rPos[lc0+0] = c0.x + nx0 * (offR - lineW); rPos[lc0+1] = c0.y + 0.04; rPos[lc0+2] = s0;
-    rPos[lc0+3] = c0.x + nx0 * (offR + lineW); rPos[lc0+4] = c0.y + 0.04; rPos[lc0+5] = s0;
-    rPos[lc0+6] = c1.x + nx1 * (offR - lineW); rPos[lc0+7] = c1.y + 0.04; rPos[lc0+8] = s1;
-    rPos[lc0+9] = c1.x + nx1 * (offR + lineW); rPos[lc0+10] = c1.y + 0.04; rPos[lc0+11] = s1;
+    p = rightLineRibbon.pos;
+    p[o+0] = c0.x + nx0*(offR - lw); p[o+1] = c0.y + 0.04; p[o+2] = s0;
+    p[o+3] = c0.x + nx0*(offR + lw); p[o+4] = c0.y + 0.04; p[o+5] = s0;
+    p[o+6] = c1.x + nx1*(offR - lw); p[o+7] = c1.y + 0.04; p[o+8] = s1;
+    p[o+9] = c1.x + nx1*(offR + lw); p[o+10] = c1.y + 0.04; p[o+11] = s1;
 
-    // Снежные откосы по бокам дороги (шириной 8м каждый, опускаются вниз)
-    const bankW = 10;
-    const bankDrop = 5;
-    // левый
-    blPos[a0+0] = c0.x - nx0 * (hw + bankW); blPos[a0+1] = c0.y - bankDrop; blPos[a0+2] = s0;
-    blPos[a0+3] = c0.x - nx0 * hw; blPos[a0+4] = c0.y + 0.02; blPos[a0+5] = s0;
-    blPos[a0+6] = c1.x - nx1 * (hw + bankW); blPos[a0+7] = c1.y - bankDrop; blPos[a0+8] = s1;
-    blPos[a0+9] = c1.x - nx1 * hw; blPos[a0+10] = c1.y + 0.02; blPos[a0+11] = s1;
-    // правый
-    brPos[a0+0] = c0.x + nx0 * hw; brPos[a0+1] = c0.y + 0.02; brPos[a0+2] = s0;
-    brPos[a0+3] = c0.x + nx0 * (hw + bankW); brPos[a0+4] = c0.y - bankDrop; brPos[a0+5] = s0;
-    brPos[a0+6] = c1.x + nx1 * hw; brPos[a0+7] = c1.y + 0.02; brPos[a0+8] = s1;
-    brPos[a0+9] = c1.x + nx1 * (hw + bankW); brPos[a0+10] = c1.y - bankDrop; brPos[a0+11] = s1;
+    const bankW = 14, bankDrop = 6;
+    p = leftBankRibbon.pos;
+    p[o+0] = c0.x - nx0*(hw + bankW); p[o+1] = c0.y - bankDrop; p[o+2] = s0;
+    p[o+3] = c0.x - nx0*hw; p[o+4] = c0.y + 0.01; p[o+5] = s0;
+    p[o+6] = c1.x - nx1*(hw + bankW); p[o+7] = c1.y - bankDrop; p[o+8] = s1;
+    p[o+9] = c1.x - nx1*hw; p[o+10] = c1.y + 0.01; p[o+11] = s1;
+
+    p = rightBankRibbon.pos;
+    p[o+0] = c0.x + nx0*hw; p[o+1] = c0.y + 0.01; p[o+2] = s0;
+    p[o+3] = c0.x + nx0*(hw + bankW); p[o+4] = c0.y - bankDrop; p[o+5] = s0;
+    p[o+6] = c1.x + nx1*hw; p[o+7] = c1.y + 0.01; p[o+8] = s1;
+    p[o+9] = c1.x + nx1*(hw + bankW); p[o+10] = c1.y - bankDrop; p[o+11] = s1;
   }
 
-  roadRibbons.asphaltGeo.attributes.position.needsUpdate = true;
-  roadRibbons.asphaltGeo.computeVertexNormals();
-  lineCenterRibbons.lineGeo.attributes.position.needsUpdate = true;
-  lineLeftRibbons.lineGeo.attributes.position.needsUpdate = true;
-  lineRightRibbons.lineGeo.attributes.position.needsUpdate = true;
-  bankLeftRibbon.asphaltGeo.attributes.position.needsUpdate = true;
-  bankLeftRibbon.asphaltGeo.computeVertexNormals();
-  bankRightRibbon.asphaltGeo.attributes.position.needsUpdate = true;
-  bankRightRibbon.asphaltGeo.computeVertexNormals();
+  asphaltRibbon.geo.attributes.position.needsUpdate = true;
+  asphaltRibbon.geo.computeVertexNormals();
+  centerLineRibbon.geo.attributes.position.needsUpdate = true;
+  leftLineRibbon.geo.attributes.position.needsUpdate = true;
+  rightLineRibbon.geo.attributes.position.needsUpdate = true;
+  leftBankRibbon.geo.attributes.position.needsUpdate = true;
+  leftBankRibbon.geo.computeVertexNormals();
+  rightBankRibbon.geo.attributes.position.needsUpdate = true;
+  rightBankRibbon.geo.computeVertexNormals();
 }
 
-// ================= ДЕРЕВЬЯ (ЗАСНЕЖЕННЫЕ ЕЛИ) С КОЛЛИЗИЕЙ =================
-const trees = []; // { x, z, y, r, mesh }
+// ================= ЁЛКИ =================
+const trees = [];
 const treeGroup = new THREE.Group();
 scene.add(treeGroup);
 
 const trunkMat = new THREE.MeshStandardMaterial({ color: 0x3a2515, roughness: 0.9 });
-const foliageMat = new THREE.MeshStandardMaterial({ color: 0x163522, roughness: 0.85 });
+const foliageMat = new THREE.MeshStandardMaterial({ color: 0x183a26, roughness: 0.85 });
 const snowCapMat = new THREE.MeshStandardMaterial({ color: 0xe6effc, roughness: 0.85 });
 
-const trunkGeo = new THREE.CylinderGeometry(0.35, 0.5, 2.2, 6);
-const cone1Geo = new THREE.ConeGeometry(2.8, 4.5, 7);
-const cone2Geo = new THREE.ConeGeometry(2.1, 3.6, 7);
-const cone3Geo = new THREE.ConeGeometry(1.4, 2.8, 7);
-const capGeo   = new THREE.ConeGeometry(1.6, 1.8, 7);
+const trunkGeo = new THREE.CylinderGeometry(0.32, 0.45, 2.0, 6);
+const cone1Geo = new THREE.ConeGeometry(2.6, 4.2, 7);
+const cone2Geo = new THREE.ConeGeometry(2.0, 3.4, 7);
+const cone3Geo = new THREE.ConeGeometry(1.3, 2.6, 7);
+const capGeo   = new THREE.ConeGeometry(1.5, 1.7, 7);
 
-function createTreeMesh() {
+function createTreeMesh(scale) {
   const g = new THREE.Group();
-  const trunk = new THREE.Mesh(trunkGeo, trunkMat);
-  trunk.position.y = 1.1; g.add(trunk);
-  const c1 = new THREE.Mesh(cone1Geo, foliageMat);
-  c1.position.y = 4.2; g.add(c1);
-  const c2 = new THREE.Mesh(cone2Geo, foliageMat);
-  c2.position.y = 6.8; g.add(c2);
-  const c3 = new THREE.Mesh(cone3Geo, foliageMat);
-  c3.position.y = 9.0; g.add(c3);
-  const cap = new THREE.Mesh(capGeo, snowCapMat);
-  cap.position.y = 9.8; g.add(cap);
-  const sc = 0.8 + Math.random() * 0.6;
-  g.scale.set(sc, sc, sc);
+  const trunk = new THREE.Mesh(trunkGeo, trunkMat); trunk.position.y = 1.0; g.add(trunk);
+  const c1 = new THREE.Mesh(cone1Geo, foliageMat); c1.position.y = 3.8; g.add(c1);
+  const c2 = new THREE.Mesh(cone2Geo, foliageMat); c2.position.y = 6.2; g.add(c2);
+  const c3 = new THREE.Mesh(cone3Geo, foliageMat); c3.position.y = 8.2; g.add(c3);
+  const cap = new THREE.Mesh(capGeo, snowCapMat); cap.position.y = 8.9; g.add(cap);
+  g.scale.set(scale, scale, scale);
   return g;
 }
 
-// Генерация деревьев вдоль дороги
+let treesGeneratedTo = 0;
+
 function generateTreesForRange(startS, endS) {
-  for (let s = startS; s < endS; s += 14) {
+  const step = QUALITY_PRESETS[quality].treeStep;
+  for (let s = startS; s < endS; s += step) {
     const c = roadCenterAt(s);
     const t = roadTangentAt(s);
     const nx = t.z, nz = -t.x;
     const hw = ROAD_W / 2;
 
     for (const side of [-1, 1]) {
-      if (Math.random() < 0.32) continue; // пропуски
-      const offset = hw + 3.5 + Math.random() * 9;
-      const tx = c.x + nx * offset * side;
-      const tz = s;
-      const ty = c.y - 1.2;
-      const mesh = createTreeMesh();
-      mesh.position.set(tx, ty, tz);
-      treeGroup.add(mesh);
-      trees.push({ x: tx, z: tz, y: ty, r: 1.1, mesh });
+      for (let row = 0; row < 3; row++) {
+        if (Math.random() < 0.18) continue;
+        const depth = hw + 4 + row * 7 + Math.random() * 4;
+        const bankDrop = Math.min(6, ((depth - hw) / 14) * 6);
+        const tx = c.x + nx * depth * side;
+        const ty = c.y - bankDrop;
+        const tz = s + (Math.random() - 0.5) * 6;
+        const scale = Math.max(0.5, 0.75 + Math.random() * 0.75 - row * 0.08);
+        const mesh = createTreeMesh(scale);
+        mesh.position.set(tx, ty, tz);
+        treeGroup.add(mesh);
+        trees.push({ x: tx, z: tz, y: ty, r: 1.0 * scale, mesh });
+      }
     }
   }
 }
 
-let treesGeneratedTo = -20;
-generateTreesForRange(-60, 260);
-treesGeneratedTo = 260;
-
 function updateTrees(carZ) {
-  // удаляем далёкие деревья позади
   for (let i = trees.length - 1; i >= 0; i--) {
-    if (trees[i].z < carZ - BEHIND - 20) {
+    if (trees[i].z < carZ - BEHIND - 25) {
       treeGroup.remove(trees[i].mesh);
       trees.splice(i, 1);
     }
   }
-  // добавляем впереди
-  if (treesGeneratedTo < carZ + AHEAD + 40) {
-    const newEnd = carZ + AHEAD + 80;
+  if (treesGeneratedTo < carZ + AHEAD + 30) {
+    const newEnd = carZ + AHEAD + 70;
     generateTreesForRange(treesGeneratedTo, newEnd);
     treesGeneratedTo = newEnd;
   }
 }
 
-// ================= ФОНАРИ ВДОЛЬ ДОРОГИ =================
+// ================= ФОНАРИ =================
 const lampsGroup = new THREE.Group();
 scene.add(lampsGroup);
 const poleGeo = new THREE.CylinderGeometry(0.12, 0.18, 8, 6);
 const lampPoleMat = new THREE.MeshStandardMaterial({ color: 0x1e222a, roughness: 0.5, metalness: 0.4 });
-const lampHeadGeo = new THREE.SphereGeometry(0.4, 6, 6);
+const lampHeadGeo = new THREE.SphereGeometry(0.42, 6, 6);
 const lampHeadMat = new THREE.MeshBasicMaterial({ color: 0xfff2bb });
 let lampLastS = -100;
 
 function updateLamps(carZ) {
-  // Удаляем старые
   for (let i = lampsGroup.children.length - 1; i >= 0; i--) {
-    const m = lampsGroup.children[i];
-    if (m.position.z < carZ - BEHIND - 20) {
-      lampsGroup.remove(m);
+    if (lampsGroup.children[i].position.z < carZ - BEHIND - 20) {
+      lampsGroup.remove(lampsGroup.children[i]);
     }
   }
-  // Добавляем новые
   const targetEnd = carZ + AHEAD + 40;
   while (lampLastS < targetEnd) {
-    lampLastS += 24;
+    lampLastS += 22;
     const c = roadCenterAt(lampLastS);
     const t = roadTangentAt(lampLastS);
     const nx = t.z, nz = -t.x;
-    const side = (Math.floor(lampLastS / 24) % 2 === 0) ? -1 : 1;
-    const offset = (ROAD_W / 2) + 1.8;
+    const side = (Math.floor(lampLastS / 22) % 2 === 0) ? -1 : 1;
+    const offset = (ROAD_W / 2) + 2.0;
     const g = new THREE.Group();
-    const pole = new THREE.Mesh(poleGeo, lampPoleMat);
-    pole.position.y = 4; g.add(pole);
-    const head = new THREE.Mesh(lampHeadGeo, lampHeadMat);
-    head.position.y = 8.1; g.add(head);
+    const pole = new THREE.Mesh(poleGeo, lampPoleMat); pole.position.y = 4; g.add(pole);
+    const head = new THREE.Mesh(lampHeadGeo, lampHeadMat); head.position.y = 8.2; g.add(head);
     g.position.set(c.x + nx * offset * side, c.y, lampLastS);
     lampsGroup.add(g);
   }
@@ -648,7 +741,7 @@ const bodyMat = playerCar.bodyMat;
 const carLights = playerCar.lights;
 scene.add(car);
 
-const spot = new THREE.SpotLight(0xfff2cc, 95, 80, Math.PI/4.0, 0.6, 1.3);
+const spot = new THREE.SpotLight(0xfff2cc, 100, 85, Math.PI/4.0, 0.6, 1.3);
 spot.position.set(0, 0.95, 2.2);
 const spotTarget = new THREE.Object3D();
 spotTarget.position.set(0, 0.2, 24);
@@ -716,8 +809,8 @@ function initAudio() {
   radioEl.volume = 0.55;
   fetchRadioStations();
 }
-document.getElementById('gas').addEventListener('touchstart', initAudio, { once: true });
-document.getElementById('gas').addEventListener('mousedown', initAudio, { once: true });
+el('btnGas').addEventListener('touchstart', initAudio, { once: true });
+el('btnGas').addEventListener('mousedown', initAudio, { once: true });
 
 async function fetchRadioStations() {
   try {
@@ -733,14 +826,14 @@ async function fetchRadioStations() {
 
 function showRadioInfo() {
   if (!radioStations.length) {
-    radioInfoEl.textContent = 'Загрузка радио...';
+    radioToast.textContent = 'Загрузка радио...';
   } else {
     const st = radioStations[radioIndex % radioStations.length];
-    radioInfoEl.textContent = `📻 ${st.name || 'Radio'}`;
+    radioToast.textContent = `📻 ${st.name || 'Radio'}`;
   }
-  radioInfoEl.style.opacity = '1';
+  radioToast.style.opacity = '1';
   clearTimeout(showRadioInfo._t);
-  showRadioInfo._t = setTimeout(() => { radioInfoEl.style.opacity = '0'; }, 2500);
+  showRadioInfo._t = setTimeout(() => { radioToast.style.opacity = '0'; }, 2500);
 }
 
 function playRadioStation() {
@@ -771,13 +864,13 @@ function toggleRadio() {
   } else {
     if (radioEl) radioEl.pause();
   }
-  document.getElementById('radioBtn').style.background = radioOn ? 'rgba(80,200,255,.4)' : 'rgba(255,255,255,.14)';
+  el('btnRadio').style.background = radioOn ? 'rgba(80,200,255,.4)' : 'rgba(10,15,25,0.7)';
 }
 
-document.getElementById('radioBtn').addEventListener('click', toggleRadio);
-document.getElementById('radioBtn').addEventListener('touchstart', e => { e.preventDefault(); toggleRadio(); }, { passive:false });
-document.getElementById('nextStationBtn').addEventListener('click', nextRadioStation);
-document.getElementById('nextStationBtn').addEventListener('touchstart', e => { e.preventDefault(); nextRadioStation(); }, { passive:false });
+el('btnRadio').addEventListener('click', toggleRadio);
+el('btnRadio').addEventListener('touchstart', e => { e.preventDefault(); toggleRadio(); }, { passive:false });
+el('btnNext').addEventListener('click', nextRadioStation);
+el('btnNext').addEventListener('touchstart', e => { e.preventDefault(); nextRadioStation(); }, { passive:false });
 addEventListener('keydown', e => {
   if (e.code === 'KeyM') toggleRadio();
   if (e.code === 'KeyN') nextRadioStation();
@@ -828,15 +921,14 @@ function buildSnow(){
 }
 buildSnow();
 
-// ================= СОСТОЯНИЕ И СБРОС =================
+// ================= СОСТОЯНИЕ =================
 const carState = {
   pos: new THREE.Vector3(0,0,0),
   angle: 0,
   velocity: new THREE.Vector2(0,0),
   steer: 0,
   prevWheels: [null,null,null,null],
-  y: 6,
-  vy: 0,
+  y: 5,
   wheelSpin: 0
 };
 
@@ -851,11 +943,17 @@ function resetCar() {
   carState.velocity.set(0, 0);
   carState.steer = 0;
   carState.prevWheels = [null, null, null, null];
-  carState.vy = 0;
   carState.wheelSpin = 0;
   myScore = 0;
-  combo = 0;
-  localStorage.setItem(LS_SCORE, '0');
+  currentDist = 0;
+  treesGeneratedTo = -40;
+  while (trees.length) {
+    treeGroup.remove(trees.pop().mesh);
+  }
+  lampLastS = -100;
+  while (lampsGroup.children.length) {
+    lampsGroup.remove(lampsGroup.children[0]);
+  }
   updateRoadGeometry(0);
   updateTrees(0);
   updateLamps(0);
@@ -866,18 +964,22 @@ function triggerCrash() {
   crashed = true;
   carState.velocity.set(0, 0);
   if (myScore > 0) submitScore(playerName || 'гость', myScore);
-  localStorage.setItem(LS_SCORE, String(Math.floor(myScore)));
+  if (currentDist > bestDist) {
+    bestDist = currentDist;
+    localStorage.setItem(LS_RECORD, String(Math.floor(bestDist)));
+    hudRecord.textContent = Math.floor(bestDist) + ' м';
+  }
   crashVignette.classList.add('active');
-  crashScoreEl.textContent = `Очки: ${Math.floor(myScore)}`;
+  el('crashScore').textContent = `Очки: ${Math.floor(myScore)} · Дистанция: ${Math.floor(currentDist)} м`;
   crashScreen.classList.add('active');
 }
 
-document.getElementById('crashRestartBtn').addEventListener('click', () => {
+el('crashRestartBtn').addEventListener('click', () => {
   resetCar();
   crashScreen.classList.remove('active');
   crashVignette.classList.remove('active');
 });
-document.getElementById('crashRestartBtn').addEventListener('touchstart', e => {
+el('crashRestartBtn').addEventListener('touchstart', e => {
   e.preventDefault();
   resetCar();
   crashScreen.classList.remove('active');
@@ -894,22 +996,24 @@ addEventListener('keydown', e => { if (keyMap[e.code]) input[keyMap[e.code]] = t
 addEventListener('keyup',   e => { if (keyMap[e.code]) input[keyMap[e.code]] = false; });
 
 function bindBtn(id, prop) {
-  const el = document.getElementById(id); if (!el) return;
+  const btn = el(id); if (!btn) return;
   const on  = e => { e.preventDefault(); input[prop] = true; };
   const off = e => { e.preventDefault(); input[prop] = false; };
-  el.addEventListener('touchstart', on, {passive:false});
-  el.addEventListener('touchend', off, {passive:false});
-  el.addEventListener('touchcancel', off, {passive:false});
-  el.addEventListener('mousedown', on);
-  el.addEventListener('mouseup', off);
-  el.addEventListener('mouseleave', off);
+  btn.addEventListener('touchstart', on, {passive:false});
+  btn.addEventListener('touchend', off, {passive:false});
+  btn.addEventListener('touchcancel', off, {passive:false});
+  btn.addEventListener('mousedown', on);
+  btn.addEventListener('mouseup', off);
+  btn.addEventListener('mouseleave', off);
 }
-bindBtn('gas','gas'); bindBtn('brake','brake'); bindBtn('left','left'); bindBtn('right','right'); bindBtn('hand','hand');
-document.getElementById('reset').addEventListener('click', resetCar);
-document.getElementById('reset').addEventListener('touchstart', e => { e.preventDefault(); resetCar(); }, {passive:false});
+bindBtn('btnGas','gas'); bindBtn('btnBrake','brake');
+bindBtn('btnLeft','left'); bindBtn('btnRight','right'); bindBtn('btnHand','hand');
+
+el('btnReset').addEventListener('click', resetCar);
+el('btnReset').addEventListener('touchstart', e => { e.preventDefault(); resetCar(); }, {passive:false});
 
 // ================= СЛЕДЫ ШИН =================
-const SKID_MAX = 600;
+const SKID_MAX = 800;
 const skidGeo = new THREE.BufferGeometry();
 const skidPos = new Float32Array(SKID_MAX*4*3);
 const skidIdx = new Uint32Array(SKID_MAX*6);
@@ -920,41 +1024,55 @@ for (let i=0;i<SKID_MAX;i++){ const o=i*6, v=i*4;
 skidGeo.setAttribute('position', new THREE.BufferAttribute(skidPos,3));
 skidGeo.setIndex(new THREE.BufferAttribute(skidIdx,1));
 const skidMesh = new THREE.Mesh(skidGeo, new THREE.MeshBasicMaterial({
-  color: 0x050505, transparent:true, opacity:0.55, depthWrite:false, side:THREE.DoubleSide
+  color: 0x050505, transparent:true, opacity:0.65, depthWrite:false, side:THREE.DoubleSide
 }));
 skidMesh.frustumCulled = false;
 scene.add(skidMesh);
 let skidHead = 0;
 
-function addSkid(a,b,width){
-  const dx=b.x-a.x, dz=b.z-a.z; const len=Math.hypot(dx,dz);
-  if (len<0.06) return;
-  const nx=-dz/len*width/2, nz=dx/len*width/2;
-  const v=skidHead*12;
-  skidPos[v+0]=a.x+nx; skidPos[v+1]=0.06; skidPos[v+2]=a.z+nz;
-  skidPos[v+3]=a.x-nx; skidPos[v+4]=0.06; skidPos[v+5]=a.z-nz;
-  skidPos[v+6]=b.x+nx; skidPos[v+7]=0.06; skidPos[v+8]=b.z+nz;
-  skidPos[v+9]=b.x-nx; skidPos[v+10]=0.06; skidPos[v+11]=b.z-nz;
+function addSkid(a, b, width) {
+  const dx = b.x - a.x, dz = b.z - a.z; const len = Math.hypot(dx, dz);
+  if (len < 0.05) return;
+  const nx = -dz/len*width/2, nz = dx/len*width/2;
+  const v = skidHead * 12;
+  const ya = roadCenterAt(a.z).y + 0.05;
+  const yb = roadCenterAt(b.z).y + 0.05;
+  skidPos[v+0]=a.x+nx; skidPos[v+1]=ya; skidPos[v+2]=a.z+nz;
+  skidPos[v+3]=a.x-nx; skidPos[v+4]=ya; skidPos[v+5]=a.z-nz;
+  skidPos[v+6]=b.x+nx; skidPos[v+7]=yb; skidPos[v+8]=b.z+nz;
+  skidPos[v+9]=b.x-nx; skidPos[v+10]=yb; skidPos[v+11]=b.z-nz;
   skidHead = (skidHead+1)%SKID_MAX;
   skidGeo.attributes.position.needsUpdate = true;
 }
-function wheelWorld(lx,lz){
+
+function wheelWorld(lx, lz) {
   const s=Math.sin(carState.angle), c=Math.cos(carState.angle);
-  return new THREE.Vector3(carState.pos.x + c*lx + s*lz, 0.06, carState.pos.z - s*lx + c*lz);
+  return new THREE.Vector3(
+    carState.pos.x + c*lx + s*lz,
+    0,
+    carState.pos.z - s*lx + c*lz
+  );
 }
 const wheelLocals = [[-0.95,1.4],[0.95,1.4],[-0.95,-1.4],[0.95,-1.4]];
-function updateSkids(){
+
+function updateSkids() {
   if (crashed) return;
   const speed = carState.velocity.length();
   const s=Math.sin(carState.angle), c=Math.cos(carState.angle);
   const vLat = carState.velocity.x*c - carState.velocity.y*s;
-  const drifting = input.hand || Math.abs(vLat)>1.5 || Math.abs(carState.steer)>0.5;
-  if (speed<2 || !drifting) { carState.prevWheels=[null,null,null,null]; return; }
+  const drifting = input.hand || Math.abs(vLat)>1.2 || (Math.abs(carState.steer)>0.4 && speed>4);
+  if (speed < 1.5 || !drifting) {
+    carState.prevWheels = [null,null,null,null];
+    return;
+  }
   for (let i=0;i<4;i++){
     const wp = wheelWorld(wheelLocals[i][0], wheelLocals[i][1]);
     const prev = carState.prevWheels[i];
-    if (prev){ const d=prev.distanceTo(wp); if (d>0.2 && d<5) addSkid(prev,wp,0.32); }
-    carState.prevWheels[i]=wp;
+    if (prev) {
+      const d = prev.distanceTo(wp);
+      if (d > 0.15 && d < 4) addSkid(prev, wp, 0.30);
+    }
+    carState.prevWheels[i] = wp;
   }
 }
 
@@ -973,7 +1091,7 @@ scene.add(smoke);
 let smokeHead = 0;
 function spawnSmoke(x,z){
   const i = smokeHead; smokeHead = (smokeHead+1)%SMOKE;
-  smokePos[i*3] = x; smokePos[i*3+1] = 0.3; smokePos[i*3+2] = z;
+  smokePos[i*3] = x; smokePos[i*3+1] = roadCenterAt(z).y + 0.4; smokePos[i*3+2] = z;
   smokeVel[i*3] = (Math.random()-0.5)*1.2;
   smokeVel[i*3+1] = 1.0 + Math.random()*1.5;
   smokeVel[i*3+2] = (Math.random()-0.5)*1.2;
@@ -992,13 +1110,13 @@ function updateSmoke(dt){
   smokeGeo.attributes.position.needsUpdate = true;
 }
 
-// ================= ФИЗИКА =================
+// ================= ФИЗИКА И HUD =================
 let driftScoreTimer = 0;
 let combo = 0;
 let comboTimer = 0;
 
 function updateCar(dt){
-  if (crashed) return;
+  if (crashed || !gameStarted || paused) return;
 
   const accel = input.gas ? 1 : input.brake ? -0.7 : 0;
   const steerInput = (input.left?1:0) - (input.right?1:0);
@@ -1032,7 +1150,7 @@ function updateCar(dt){
     new THREE.Vector3(carState.velocity.x, 0, carState.velocity.y), dt
   );
 
-  // Мягкое ограничение по ширине дороги (без резкого стопа)
+  // Мягкое ограничение по ширине дороги
   const centerNext = roadCenterAt(nextPos.z);
   const tangentNext = roadTangentAt(nextPos.z);
   const nx = tangentNext.z, nz = -tangentNext.x;
@@ -1041,45 +1159,37 @@ function updateCar(dt){
   if (Math.abs(lateralNext) > maxOff) {
     const sign = Math.sign(lateralNext);
     const excess = Math.abs(lateralNext) - maxOff;
-    // мягко выталкиваем обратно
     nextPos.x -= nx * sign * excess;
     carState.velocity.multiplyScalar(0.92);
   }
 
   carState.pos.copy(nextPos);
 
-  // Проверка столкновения с деревьями
+  // Столкновение с ёлками
   let treeHit = false;
   const spd = carState.velocity.length();
   for (const tr of trees) {
     const dx = carState.pos.x - tr.x;
     const dz = carState.pos.z - tr.z;
     const d2 = dx*dx + dz*dz;
-    const minD = tr.r + 1.6;
+    const minD = tr.r + 1.5;
     if (d2 < minD * minD) {
-      if (spd > 6) {
-        treeHit = true;
-        break;
-      } else {
-        // мягкий отскок на маленькой скорости
+      if (spd > 5) { treeHit = true; break; }
+      else {
         const d = Math.sqrt(d2) || 0.01;
-        const push = (minD - d);
+        const push = minD - d;
         carState.pos.x += (dx / d) * push;
         carState.pos.z += (dz / d) * push;
         carState.velocity.multiplyScalar(0.85);
       }
     }
   }
-  if (treeHit) {
-    triggerCrash();
-    return;
-  }
+  if (treeHit) { triggerCrash(); return; }
 
-  // Высота по дороге + плавное подстраивание pitch/roll под склон
   const centerNow = roadCenterAt(carState.pos.z);
   const tNow = roadTangentAt(carState.pos.z);
   const roadPitch = -Math.atan2(tNow.y, Math.hypot(tNow.x, 1));
-  carState.y += ((centerNow.y + 0.02) - carState.y) * Math.min(1, dt * 12);
+  carState.y += ((centerNow.y + 0.02) - carState.y) * Math.min(1, dt * 14);
 
   const spin = (handbrake ? 0 : vLong * dt / 0.42);
   carState.wheelSpin += spin;
@@ -1113,31 +1223,43 @@ function updateCar(dt){
   car.position.set(carState.pos.x, carState.y, carState.pos.z);
   car.rotation.set(roadPitch, carState.angle, 0, 'YXZ');
 
-  const drifting = (Math.abs(vLat) > 3) && spd > 6;
+  // Дистанция и очки
+  currentDist = Math.max(currentDist, carState.pos.z);
+  hudDist.textContent = Math.floor(currentDist) + ' м';
+  hudScore.textContent = Math.floor(myScore) + ' очк.';
+  const recordProgress = bestDist > 0 ? Math.min(100, (currentDist / bestDist) * 100) : 0;
+  hudBarFill.style.width = Math.max(4, recordProgress) + '%';
+
+  const drifting = (Math.abs(vLat) > 2.5) && spd > 5;
   if (drifting) {
     driftScoreTimer += dt;
     combo += dt * 2.0;
     myScore += (Math.abs(vLat) * dt * 12 * combo);
     comboTimer = 1.2;
-    if (Math.random() < 0.4) spawnSmoke(carState.pos.x, carState.pos.z);
+    if (Math.random() < 0.45) spawnSmoke(carState.pos.x, carState.pos.z);
   } else {
     if (driftScoreTimer > 0) {
       if (myScore > 0) submitScore(playerName || 'гость', myScore);
-      localStorage.setItem(LS_SCORE, String(Math.floor(myScore)));
       driftScoreTimer = 0;
     }
     if (spd < 1.5) combo = 0;
   }
   if (comboTimer > 0) { comboTimer -= dt; if (comboTimer <= 0 && !drifting) combo = 0; }
 
-  hud.textContent = `Winter Drift · ${playerName || 'гость'} · ${Math.floor(myScore)}`;
-  speedoEl.textContent = `${Math.round(spd * 3.6)} км/ч`;
   if (combo > 1.05) {
     comboEl.style.opacity = '1';
     comboEl.textContent = `x${combo.toFixed(1)} дрифт`;
   } else {
     comboEl.style.opacity = '0';
   }
+
+  // Спидометр и передача
+  const kmh = Math.round(spd * 3.6);
+  speedVal.textContent = kmh;
+  gearNum.textContent = kmh < 15 ? 1 : kmh < 35 ? 2 : kmh < 60 ? 3 : kmh < 90 ? 4 : 5;
+
+  // Навигатор поворота (ищем изгиб впереди)
+  updateNavHint(carState.pos.z, spd);
 
   if (engineRunning && audioCtx) {
     const absV = Math.abs(vLong);
@@ -1155,11 +1277,30 @@ function updateCar(dt){
     skidNoise.playbackRate.value = 0.8 + Math.min(1, spd/30) * 0.6;
   }
 
-  // Обновляем дорогу, деревья, фонари, город
   updateRoadGeometry(carState.pos.z);
   updateTrees(carState.pos.z);
   updateLamps(carState.pos.z);
   cityGroup.position.set(carState.pos.x, carState.y, carState.pos.z);
+}
+
+// Навигационная подсказка о повороте впереди
+function updateNavHint(carZ, spd) {
+  const lookDist = 95;
+  const pNow = roadCenterAt(carZ);
+  const tNow = roadTangentAt(carZ);
+  const pAhead = roadCenterAt(carZ + lookDist);
+  const dx = pAhead.x - pNow.x;
+  const dz = lookDist;
+  const angle = Math.atan2(dx, dz);
+  if (angle > 0.12) {
+    navArrow.textContent = '↗';
+  } else if (angle < -0.12) {
+    navArrow.textContent = '↖';
+  } else {
+    navArrow.textContent = '↑';
+  }
+  navDist.textContent = `${lookDist} м`;
+  navSpeed.textContent = `~ ${Math.max(40, Math.round(spd * 3.6 + 30))} км/ч`;
 }
 
 // ================= КАМЕРА =================
@@ -1218,12 +1359,14 @@ function applyQuality() {
 const clock = new THREE.Clock();
 function animate(){
   const dt = Math.min(clock.getDelta(), 0.05);
-  if (!crashed) {
+  if (!crashed && gameStarted && !paused) {
     updateCar(dt);
     updateSkids();
     updateSmoke(dt);
     updateCamera(dt);
     updateSnow(dt);
+  } else {
+    updateCamera(dt);
   }
   renderer.render(scene, camera);
   requestAnimationFrame(animate);
@@ -1242,6 +1385,7 @@ addEventListener('resize', () => {
 
 addEventListener('beforeunload', () => {
   if (myScore > 0) submitScore(playerName || 'гость', myScore);
+  if (currentDist > bestDist) localStorage.setItem(LS_RECORD, String(Math.floor(currentDist)));
 });
 </script>
 </body>
