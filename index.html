@@ -2,10 +2,10 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Winter Drift</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Winter Drift — Парковка</title>
   <style>
-    html, body { margin: 0; overflow: hidden; background: #05070d; touch-action: none; }
+    html, body { margin: 0; overflow: hidden; background: #05070d; touch-action: none; height: 100%; }
     canvas { display: block; }
     #hud {
       position: fixed; left: 12px; top: 12px; color: #cfe3ff;
@@ -18,24 +18,25 @@
       border-radius: 6px; display: none; z-index: 20; white-space: pre-wrap;
     }
     .btn {
-      position: fixed; z-index: 15; user-select: none; -webkit-user-select: none;
-      background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.3);
-      color: #fff; font: 700 16px system-ui, sans-serif;
+      position: fixed; z-index: 30; user-select: none; -webkit-user-select: none;
+      background: rgba(255,255,255,.14); border: 2px solid rgba(255,255,255,.4);
+      color: #fff; font: 700 18px system-ui, sans-serif;
       display: flex; align-items: center; justify-content: center;
-      border-radius: 50%; width: 72px; height: 72px;
-      backdrop-filter: blur(4px);
+      border-radius: 50%; width: 80px; height: 80px;
+      backdrop-filter: blur(6px); touch-action: none;
+      box-shadow: 0 0 12px rgba(0,0,0,.5);
     }
-    .btn:active { background: rgba(255,255,255,.3); }
-    #gas    { right: 24px; bottom: 110px; }
-    #brake  { right: 24px; bottom: 24px; }
-    #left   { left: 24px;  bottom: 110px; }
-    #right  { left: 110px; bottom: 24px; }
-    #hand   { right: 110px; bottom: 24px; width: 56px; height: 56px; font-size: 12px; }
-    #reset  { right: 24px; top: 24px; width: 48px; height: 48px; font-size: 12px; }
+    .btn:active { background: rgba(255,255,255,.35); }
+    #gas    { right: 20px; bottom: 120px; }
+    #brake  { right: 20px; bottom: 24px; }
+    #left   { left: 20px;  bottom: 120px; }
+    #right  { left: 120px; bottom: 24px; }
+    #hand   { right: 120px; bottom: 24px; width: 64px; height: 64px; font-size: 13px; }
+    #reset  { right: 20px; top: 20px; width: 52px; height: 52px; font-size: 13px; }
   </style>
 </head>
 <body>
-  <div id="hud">Winter Drift</div>
+  <div id="hud">Winter Drift · ночная парковка</div>
   <div id="error"></div>
 
   <div class="btn" id="left">◀</div>
@@ -59,11 +60,7 @@
   </script>
 
   <script type="importmap">
-  {
-    "imports": {
-      "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
-    }
-  }
+  { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
   </script>
 
   <script type="module">
@@ -71,75 +68,143 @@
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x05070d);
-  scene.fog = new THREE.FogExp2(0x05070d, 0.012);
+  scene.fog = new THREE.FogExp2(0x05070d, 0.008);
 
-  const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 500);
+  const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 500);
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setSize(innerWidth, innerHeight);
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   document.body.appendChild(renderer.domElement);
 
-  scene.add(new THREE.HemisphereLight(0x223355, 0x0a0a12, 0.6));
-  const moon = new THREE.DirectionalLight(0x8899cc, 0.4);
+  scene.add(new THREE.HemisphereLight(0x223355, 0x0a0a12, 0.8));
+  const moon = new THREE.DirectionalLight(0x8899cc, 0.6);
   moon.position.set(-30, 50, 20);
+  moon.castShadow = true;
+  moon.shadow.mapSize.set(1024, 1024);
+  moon.shadow.camera.left = -60; moon.shadow.camera.right = 60;
+  moon.shadow.camera.top = 60; moon.shadow.camera.bottom = -60;
   scene.add(moon);
 
+  // ---------- Земля ----------
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(200, 200),
-    new THREE.MeshStandardMaterial({ color: 0x1a1c22, roughness: 0.9 })
+    new THREE.MeshStandardMaterial({ color: 0x1a1c22, roughness: 0.95 })
   );
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
   scene.add(ground);
 
-  const lineMat = new THREE.MeshStandardMaterial({ color: 0xaaaaaa });
-  for (let i = -10; i <= 10; i++) {
-    for (let j = -10; j <= 10; j++) {
-      if (i % 2 === 0) continue;
-      const line = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.02, 5), lineMat);
-      line.position.set(i * 3, 0.01, j * 6);
+  // ---------- Разметка парковки ----------
+  const lineMat = new THREE.MeshStandardMaterial({ color: 0xd0d0d0, roughness: 0.8 });
+  const lineGeo = new THREE.BoxGeometry(0.12, 0.02, 5);
+
+  const spotZ = [-8, 8];
+  const spotCount = 10;
+  for (const z of spotZ) {
+    for (let i = 0; i <= spotCount; i++) {
+      const x = -22 + i * 4.5;
+      const line = new THREE.Mesh(lineGeo, lineMat);
+      line.position.set(x, 0.01, z);
       scene.add(line);
     }
+    const hLine = new THREE.Mesh(new THREE.BoxGeometry(spotCount * 4.5, 0.02, 0.12), lineMat);
+    hLine.position.set(-22 + spotCount * 2.25, 0.01, z - 2.5);
+    scene.add(hLine);
   }
 
+  // центральные стрелки/полосы
+  const arrowMat = new THREE.MeshStandardMaterial({ color: 0xd0d0d0 });
+  for (let i = -2; i <= 2; i++) {
+    const arrow = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.02, 1.5), arrowMat);
+    arrow.position.set(i * 6, 0.01, 0);
+    scene.add(arrow);
+  }
+
+  // ---------- Бордюры ----------
+  const curbMat = new THREE.MeshStandardMaterial({ color: 0x3a3a3a });
+  const curbL = new THREE.Mesh(new THREE.BoxGeometry(2, 0.3, 60), curbMat);
+  curbL.position.set(-26, 0.15, 0);
+  curbL.castShadow = true;
+  scene.add(curbL);
+  const curbR = new THREE.Mesh(new THREE.BoxGeometry(2, 0.3, 60), curbMat);
+  curbR.position.set(26, 0.15, 0);
+  curbR.castShadow = true;
+  scene.add(curbR);
+
+  // ---------- Фонари ----------
+  const obstacles = [];
   function makeLamp(x, z) {
     const g = new THREE.Group();
     const pole = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.15, 0.2, 10, 8),
+      new THREE.CylinderGeometry(0.12, 0.18, 9, 8),
       new THREE.MeshStandardMaterial({ color: 0x333333 })
     );
-    pole.position.y = 5;
+    pole.position.y = 4.5;
     g.add(pole);
     const head = new THREE.Mesh(
-      new THREE.BoxGeometry(1.2, 0.3, 1.2),
+      new THREE.BoxGeometry(1.0, 0.25, 1.0),
       new THREE.MeshStandardMaterial({ color: 0x222222 })
     );
-    head.position.y = 10;
+    head.position.y = 9;
     g.add(head);
     const bulb = new THREE.Mesh(
-      new THREE.SphereGeometry(0.35),
+      new THREE.SphereGeometry(0.3),
       new THREE.MeshBasicMaterial({ color: 0xffdd88 })
     );
-    bulb.position.y = 9.7;
+    bulb.position.y = 8.75;
     g.add(bulb);
-    const light = new THREE.PointLight(0xffcc66, 25, 30, 2);
-    light.position.set(0, 9.5, 0);
+    const light = new THREE.PointLight(0xffcc66, 20, 28, 2);
+    light.position.set(0, 8.6, 0);
     g.add(light);
     g.position.set(x, 0, z);
+    obstacles.push({ x, z, r: 0.6 });
+    return g;
+  }
+  for (let x = -20; x <= 20; x += 10) {
+    scene.add(makeLamp(x, -13));
+    scene.add(makeLamp(x, 13));
+  }
+
+  // ---------- Припаркованные машины ----------
+  const parkedColors = [0x8a8f2a, 0x2a3f8a, 0x8a2a2a, 0x2a8a3f, 0x8a8a8a, 0x3a3a3a];
+  function makeParkedCar(x, z, color, rotY = 0) {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(
+      new THREE.BoxGeometry(1.9, 0.65, 4.2),
+      new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0.3 })
+    );
+    body.position.y = 0.7;
+    body.castShadow = true;
+    g.add(body);
+    const cabin = new THREE.Mesh(
+      new THREE.BoxGeometry(1.7, 0.6, 2.0),
+      new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.7 })
+    );
+    cabin.position.set(0, 1.3, -0.1);
+    cabin.castShadow = true;
+    g.add(cabin);
+    g.position.set(x, 0, z);
+    g.rotation.y = rotY;
+    obstacles.push({ x, z, r: 2.2 });
     return g;
   }
 
-  for (let x = -12; x <= 12; x += 8) {
-    for (let z = -18; z <= 18; z += 12) {
-      if (Math.random() < 0.5) scene.add(makeLamp(x, z));
+  for (const z of spotZ) {
+    for (let i = 0; i < spotCount; i++) {
+      if (Math.random() < 0.35) continue;
+      const x = -22 + i * 4.5 + 2.25;
+      const color = parkedColors[Math.floor(Math.random() * parkedColors.length)];
+      scene.add(makeParkedCar(x, z, color, z < 0 ? Math.PI : 0));
     }
   }
 
+  // ---------- Игровая машина ----------
   const car = new THREE.Group();
   const body = new THREE.Mesh(
     new THREE.BoxGeometry(2.0, 0.7, 4.4),
-    new THREE.MeshStandardMaterial({ color: 0x8a8f2a, roughness: 0.5, metalness: 0.4 })
+    new THREE.MeshStandardMaterial({ color: 0x9a8f2a, roughness: 0.45, metalness: 0.45 })
   );
   body.position.y = 0.75;
   body.castShadow = true;
@@ -161,8 +226,9 @@
   }
   scene.add(car);
 
+  // ---------- Состояние ----------
   const carState = {
-    pos: new THREE.Vector3(0, 0, 8),
+    pos: new THREE.Vector3(0, 0, 0),
     angle: 0,
     speed: 0,
     driftAngle: 0,
@@ -170,7 +236,7 @@
   };
 
   function resetCar() {
-    carState.pos.set(0, 0, 8);
+    carState.pos.set(0, 0, 0);
     carState.angle = 0;
     carState.speed = 0;
     carState.driftAngle = 0;
@@ -207,26 +273,27 @@
   document.getElementById('reset').addEventListener('click', resetCar);
   document.getElementById('reset').addEventListener('touchstart', e => { e.preventDefault(); resetCar(); }, { passive: false });
 
-  const snowCount = 3000;
+  // ---------- Снег ----------
+  const snowCount = 3500;
   const snowGeo = new THREE.BufferGeometry();
   const snowPos = new Float32Array(snowCount * 3);
   const snowVel = new Float32Array(snowCount);
   for (let i = 0; i < snowCount; i++) {
-    snowPos[i * 3] = (Math.random() - 0.5) * 120;
+    snowPos[i * 3] = (Math.random() - 0.5) * 140;
     snowPos[i * 3 + 1] = Math.random() * 40;
-    snowPos[i * 3 + 2] = (Math.random() - 0.5) * 120;
+    snowPos[i * 3 + 2] = (Math.random() - 0.5) * 140;
     snowVel[i] = 2 + Math.random() * 3;
   }
   snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
   const snow = new THREE.Points(
     snowGeo,
-    new THREE.PointsMaterial({ color: 0xffffff, size: 0.25, transparent: true, opacity: 0.85 })
+    new THREE.PointsMaterial({ color: 0xffffff, size: 0.22, transparent: true, opacity: 0.85 })
   );
   scene.add(snow);
 
-  const camPos = new THREE.Vector3(0, 6, 18);
+  // ---------- Камера сверху ----------
+  const camPos = new THREE.Vector3(0, 40, 25);
   const camTarget = new THREE.Vector3();
-
   const clock = new THREE.Clock();
 
   function updateCar(dt) {
@@ -252,24 +319,33 @@
     carState.driftAngle = THREE.MathUtils.clamp(carState.driftAngle, -0.8, 0.8);
 
     const dir = new THREE.Vector3(Math.sin(carState.angle), 0, Math.cos(carState.angle));
-    carState.pos.addScaledVector(dir, carState.speed * dt);
-    carState.pos.x = THREE.MathUtils.clamp(carState.pos.x, -80, 80);
-    carState.pos.z = THREE.MathUtils.clamp(carState.pos.z, -80, 80);
+    const nextPos = carState.pos.clone().addScaledVector(dir, carState.speed * dt);
+    nextPos.x = THREE.MathUtils.clamp(nextPos.x, -24, 24);
+    nextPos.z = THREE.MathUtils.clamp(nextPos.z, -28, 28);
+
+    let blocked = false;
+    for (const o of obstacles) {
+      const dx = nextPos.x - o.x, dz = nextPos.z - o.z;
+      if (dx * dx + dz * dz < (o.r + 1.2) * (o.r + 1.2)) { blocked = true; break; }
+    }
+    if (!blocked) carState.pos.copy(nextPos);
+    else carState.speed *= 0.3;
 
     car.position.copy(carState.pos);
     car.rotation.y = carState.angle + carState.driftAngle;
   }
 
   function updateCamera(dt) {
-    const back = new THREE.Vector3(
-      -Math.sin(carState.angle) * 9,
-      6,
-      -Math.cos(carState.angle) * 9
+    const height = 38;
+    const back = 26;
+    camTarget.set(
+      carState.pos.x - Math.sin(carState.angle) * back * 0.2,
+      height,
+      carState.pos.z - Math.cos(carState.angle) * back * 0.2 + back
     );
-    camTarget.set(carState.pos.x + back.x, 6, carState.pos.z + back.z);
-    camPos.lerp(camTarget, Math.min(1, dt * 3));
+    camPos.lerp(camTarget, Math.min(1, dt * 2.5));
     camera.position.copy(camPos);
-    camera.lookAt(carState.pos.x, 1.5, carState.pos.z);
+    camera.lookAt(carState.pos.x, 0, carState.pos.z);
   }
 
   function updateSnow(dt) {
@@ -279,8 +355,8 @@
       arr[i * 3] += Math.sin(performance.now() * 0.0005 + i) * 0.02;
       if (arr[i * 3 + 1] < 0) {
         arr[i * 3 + 1] = 40;
-        arr[i * 3] = (Math.random() - 0.5) * 120;
-        arr[i * 3 + 2] = (Math.random() - 0.5) * 120;
+        arr[i * 3] = (Math.random() - 0.5) * 140;
+        arr[i * 3 + 2] = (Math.random() - 0.5) * 140;
       }
     }
     snowGeo.attributes.position.needsUpdate = true;
