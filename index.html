@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Winter Drift</title>
+  <style>
+    html, body { margin: 0; overflow: hidden; background: #05070d; touch-action: none; }
+    canvas { display: block; }
+    #hud {
+      position: fixed; left: 12px; top: 12px; color: #cfe3ff;
+      font: 12px/1.4 system-ui, sans-serif; text-shadow: 0 0 8px #000;
+      pointer-events: none; z-index: 10;
+    }
+    #error {
+      position: fixed; left: 12px; right: 12px; top: 40px; color: #ff6b6b;
+      font: 12px/1.4 monospace; background: rgba(0,0,0,.7); padding: 8px;
+      border-radius: 6px; display: none; z-index: 20; white-space: pre-wrap;
+    }
+    .btn {
+      position: fixed; z-index: 15; user-select: none; -webkit-user-select: none;
+      background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.3);
+      color: #fff; font: 700 16px system-ui, sans-serif;
+      display: flex; align-items: center; justify-content: center;
+      border-radius: 50%; width: 72px; height: 72px;
+      backdrop-filter: blur(4px);
+    }
+    .btn:active { background: rgba(255,255,255,.3); }
+    #gas    { right: 24px; bottom: 110px; }
+    #brake  { right: 24px; bottom: 24px; }
+    #left   { left: 24px;  bottom: 110px; }
+    #right  { left: 110px; bottom: 24px; }
+    #hand   { right: 110px; bottom: 24px; width: 56px; height: 56px; font-size: 12px; }
+    #reset  { right: 24px; top: 24px; width: 48px; height: 48px; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div id="hud">Winter Drift</div>
+  <div id="error"></div>
+
+  <div class="btn" id="left">◀</div>
+  <div class="btn" id="right">▶</div>
+  <div class="btn" id="gas">▲</div>
+  <div class="btn" id="brake">▼</div>
+  <div class="btn" id="hand">РУЧ</div>
+  <div class="btn" id="reset">R</div>
+
+  <script>
+    window.addEventListener('error', e => {
+      const el = document.getElementById('error');
+      el.style.display = 'block';
+      el.textContent += (e.message || e.error) + '\n';
+    });
+    window.addEventListener('unhandledrejection', e => {
+      const el = document.getElementById('error');
+      el.style.display = 'block';
+      el.textContent += (e.reason && e.reason.message ? e.reason.message : e.reason) + '\n';
+    });
+  </script>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+    }
+  }
+  </script>
+
+  <script type="module">
+  import * as THREE from 'three';
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x05070d);
+  scene.fog = new THREE.FogExp2(0x05070d, 0.012);
+
+  const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 500);
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  document.body.appendChild(renderer.domElement);
+
+  scene.add(new THREE.HemisphereLight(0x223355, 0x0a0a12, 0.6));
+  const moon = new THREE.DirectionalLight(0x8899cc, 0.4);
+  moon.position.set(-30, 50, 20);
+  scene.add(moon);
+
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(200, 200),
+    new THREE.MeshStandardMaterial({ color: 0x1a1c22, roughness: 0.9 })
+  );
+  ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  const lineMat = new THREE.MeshStandardMaterial({ color: 0xaaaaaa });
+  for (let i = -10; i <= 10; i++) {
+    for (let j = -10; j <= 10; j++) {
+      if (i % 2 === 0) continue;
+      const line = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.02, 5), lineMat);
+      line.position.set(i * 3, 0.01, j * 6);
+      scene.add(line);
+    }
+  }
+
+  function makeLamp(x, z) {
+    const g = new THREE.Group();
+    const pole = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.15, 0.2, 10, 8),
+      new THREE.MeshStandardMaterial({ color: 0x333333 })
+    );
+    pole.position.y = 5;
+    g.add(pole);
+    const head = new THREE.Mesh(
+      new THREE.BoxGeometry(1.2, 0.3, 1.2),
+      new THREE.MeshStandardMaterial({ color: 0x222222 })
+    );
+    head.position.y = 10;
+    g.add(head);
+    const bulb = new THREE.Mesh(
+      new THREE.SphereGeometry(0.35),
+      new THREE.MeshBasicMaterial({ color: 0xffdd88 })
+    );
+    bulb.position.y = 9.7;
+    g.add(bulb);
+    const light = new THREE.PointLight(0xffcc66, 25, 30, 2);
+    light.position.set(0, 9.5, 0);
+    g.add(light);
+    g.position.set(x, 0, z);
+    return g;
+  }
+
+  for (let x = -12; x <= 12; x += 8) {
+    for (let z = -18; z <= 18; z += 12) {
+      if (Math.random() < 0.5) scene.add(makeLamp(x, z));
+    }
+  }
+
+  const car = new THREE.Group();
+  const body = new THREE.Mesh(
+    new THREE.BoxGeometry(2.0, 0.7, 4.4),
+    new THREE.MeshStandardMaterial({ color: 0x8a8f2a, roughness: 0.5, metalness: 0.4 })
+  );
+  body.position.y = 0.75;
+  body.castShadow = true;
+  car.add(body);
+  const cabin = new THREE.Mesh(
+    new THREE.BoxGeometry(1.8, 0.7, 2.2),
+    new THREE.MeshStandardMaterial({ color: 0x6a6f1a, roughness: 0.6 })
+  );
+  cabin.position.set(0, 1.4, -0.2);
+  cabin.castShadow = true;
+  car.add(cabin);
+  const wheelGeo = new THREE.CylinderGeometry(0.4, 0.4, 0.3, 12);
+  const wheelMat = new THREE.MeshStandardMaterial({ color: 0x111111 });
+  for (const [x, y, z] of [[-1.05,0.4,1.4],[1.05,0.4,1.4],[-1.05,0.4,-1.4],[1.05,0.4,-1.4]]) {
+    const w = new THREE.Mesh(wheelGeo, wheelMat);
+    w.rotation.z = Math.PI / 2;
+    w.position.set(x, y, z);
+    car.add(w);
+  }
+  scene.add(car);
+
+  const carState = {
+    pos: new THREE.Vector3(0, 0, 8),
+    angle: 0,
+    speed: 0,
+    driftAngle: 0,
+    steer: 0
+  };
+
+  function resetCar() {
+    carState.pos.set(0, 0, 8);
+    carState.angle = 0;
+    carState.speed = 0;
+    carState.driftAngle = 0;
+  }
+
+  const input = { gas: false, brake: false, left: false, right: false, hand: false };
+  const keyMap = {
+    KeyW: 'gas', ArrowUp: 'gas',
+    KeyS: 'brake', ArrowDown: 'brake',
+    KeyA: 'left', ArrowLeft: 'left',
+    KeyD: 'right', ArrowRight: 'right',
+    Space: 'hand'
+  };
+  addEventListener('keydown', e => { if (keyMap[e.code]) input[keyMap[e.code]] = true; if (e.code === 'KeyR') resetCar(); });
+  addEventListener('keyup',   e => { if (keyMap[e.code]) input[keyMap[e.code]] = false; });
+
+  function bindBtn(id, prop) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const on  = e => { e.preventDefault(); input[prop] = true; };
+    const off = e => { e.preventDefault(); input[prop] = false; };
+    el.addEventListener('touchstart', on, { passive: false });
+    el.addEventListener('touchend', off, { passive: false });
+    el.addEventListener('touchcancel', off, { passive: false });
+    el.addEventListener('mousedown', on);
+    el.addEventListener('mouseup', off);
+    el.addEventListener('mouseleave', off);
+  }
+  bindBtn('gas', 'gas');
+  bindBtn('brake', 'brake');
+  bindBtn('left', 'left');
+  bindBtn('right', 'right');
+  bindBtn('hand', 'hand');
+  document.getElementById('reset').addEventListener('click', resetCar);
+  document.getElementById('reset').addEventListener('touchstart', e => { e.preventDefault(); resetCar(); }, { passive: false });
+
+  const snowCount = 3000;
+  const snowGeo = new THREE.BufferGeometry();
+  const snowPos = new Float32Array(snowCount * 3);
+  const snowVel = new Float32Array(snowCount);
+  for (let i = 0; i < snowCount; i++) {
+    snowPos[i * 3] = (Math.random() - 0.5) * 120;
+    snowPos[i * 3 + 1] = Math.random() * 40;
+    snowPos[i * 3 + 2] = (Math.random() - 0.5) * 120;
+    snowVel[i] = 2 + Math.random() * 3;
+  }
+  snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
+  const snow = new THREE.Points(
+    snowGeo,
+    new THREE.PointsMaterial({ color: 0xffffff, size: 0.25, transparent: true, opacity: 0.85 })
+  );
+  scene.add(snow);
+
+  const camPos = new THREE.Vector3(0, 6, 18);
+  const camTarget = new THREE.Vector3();
+
+  const clock = new THREE.Clock();
+
+  function updateCar(dt) {
+    const accel = input.gas ? 1 : input.brake ? -0.6 : 0;
+    const steerInput = (input.left ? 1 : 0) - (input.right ? 1 : 0);
+    const handbrake = input.hand;
+
+    carState.steer += (steerInput - carState.steer) * Math.min(1, dt * 8);
+    carState.speed += accel * 25 * dt;
+    carState.speed *= (1 - dt * 0.8);
+    carState.speed = THREE.MathUtils.clamp(carState.speed, -18, 35);
+
+    const turnRate = carState.steer * 2.2 * dt * Math.min(1, Math.abs(carState.speed) / 8);
+    if (carState.speed >= 0) carState.angle += turnRate;
+    else carState.angle -= turnRate;
+
+    if (handbrake && Math.abs(carState.speed) > 5) {
+      carState.driftAngle += carState.steer * 3 * dt;
+      carState.speed *= (1 - dt * 0.4);
+    } else {
+      carState.driftAngle *= (1 - dt * 3);
+    }
+    carState.driftAngle = THREE.MathUtils.clamp(carState.driftAngle, -0.8, 0.8);
+
+    const dir = new THREE.Vector3(Math.sin(carState.angle), 0, Math.cos(carState.angle));
+    carState.pos.addScaledVector(dir, carState.speed * dt);
+    carState.pos.x = THREE.MathUtils.clamp(carState.pos.x, -80, 80);
+    carState.pos.z = THREE.MathUtils.clamp(carState.pos.z, -80, 80);
+
+    car.position.copy(carState.pos);
+    car.rotation.y = carState.angle + carState.driftAngle;
+  }
+
+  function updateCamera(dt) {
+    const back = new THREE.Vector3(
+      -Math.sin(carState.angle) * 9,
+      6,
+      -Math.cos(carState.angle) * 9
+    );
+    camTarget.set(carState.pos.x + back.x, 6, carState.pos.z + back.z);
+    camPos.lerp(camTarget, Math.min(1, dt * 3));
+    camera.position.copy(camPos);
+    camera.lookAt(carState.pos.x, 1.5, carState.pos.z);
+  }
+
+  function updateSnow(dt) {
+    const arr = snowGeo.attributes.position.array;
+    for (let i = 0; i < snowCount; i++) {
+      arr[i * 3 + 1] -= snowVel[i] * dt;
+      arr[i * 3] += Math.sin(performance.now() * 0.0005 + i) * 0.02;
+      if (arr[i * 3 + 1] < 0) {
+        arr[i * 3 + 1] = 40;
+        arr[i * 3] = (Math.random() - 0.5) * 120;
+        arr[i * 3 + 2] = (Math.random() - 0.5) * 120;
+      }
+    }
+    snowGeo.attributes.position.needsUpdate = true;
+  }
+
+  function animate() {
+    const dt = Math.min(clock.getDelta(), 0.05);
+    updateCar(dt);
+    updateCamera(dt);
+    updateSnow(dt);
+    renderer.render(scene, camera);
+    requestAnimationFrame(animate);
+  }
+  animate();
+
+  addEventListener('resize', () => {
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+  });
+  </script>
+</body>
+</html>
