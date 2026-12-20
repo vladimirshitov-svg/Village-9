@@ -7,18 +7,20 @@
 <style>
   :root {
     --ui-bg: rgba(15, 20, 30, 0.72);
-    --ui-border: rgba(255, 255, 255, 0.16);
+    --ui-border: rgba(255, 255, 255, 0.18);
     --accent: #ff6a3d;
+    --neon: #59b8ff;
   }
-  html, body { margin: 0; overflow: hidden; background: #060910; touch-action: none; height: 100%; font-family: system-ui, -apple-system, sans-serif; color: #f0f5ff; user-select: none; -webkit-user-select: none; }
+  html, body { margin: 0; overflow: hidden; background: #050810; touch-action: none; height: 100%; font-family: system-ui, -apple-system, sans-serif; color: #f0f5ff; user-select: none; -webkit-user-select: none; }
   canvas { display: block; }
+  #error { position: fixed; left: 12px; right: 12px; top: 40px; color: #ff6b6b; font: 12px monospace; background: rgba(0,0,0,.85); padding: 8px; border-radius: 6px; display: none; z-index: 100; white-space: pre-wrap; }
 
-  #error { position: fixed; left: 12px; right: 12px; top: 40px; color: #ff6b6b; font: 12px monospace; background: rgba(0,0,0,.8); padding: 8px; border-radius: 6px; display: none; z-index: 100; white-space: pre-wrap; }
-
-  /* ================= СТАРТОВОЕ МЕНЮ ================= */
+  /* ================= МЕНЮ ================= */
   #menuOverlay {
     position: fixed; inset: 0; z-index: 90;
-    background: radial-gradient(ellipse at 50% 25%, rgba(60, 80, 110, 0.35), rgba(6, 9, 16, 0.92) 70%), linear-gradient(180deg, rgba(8,12,20,0.72) 0%, rgba(6,9,16,0.94) 100%);
+    background:
+      radial-gradient(ellipse at 50% 20%, rgba(70, 95, 130, 0.42), rgba(6, 9, 16, 0.94) 72%),
+      linear-gradient(180deg, rgba(8,12,20,0.65) 0%, rgba(6,9,16,0.96) 100%);
     display: flex; flex-direction: column; justify-content: space-between;
     padding: 24px 28px; box-sizing: border-box;
   }
@@ -26,40 +28,42 @@
   .m-top { display: flex; justify-content: space-between; align-items: center; }
   .m-logo {
     display: flex; align-items: center; gap: 10px;
-    padding: 8px 16px; border: 1px solid rgba(255,255,255,0.25); border-radius: 10px;
-    background: rgba(10,15,25,0.55); font-weight: 600; font-size: 16px;
+    padding: 8px 16px; border: 1px solid rgba(255,255,255,0.28); border-radius: 10px;
+    background: rgba(10,15,25,0.55); font-weight: 600; font-size: 16px; letter-spacing: 0.5px;
+    box-shadow: 0 0 18px rgba(80,140,255,0.15);
   }
   .m-logo span { color: var(--accent); font-size: 18px; }
-  .m-center { display: flex; align-items: center; justify-content: center; gap: 44px; flex-wrap: wrap; text-align: center; }
+  .m-center { display: flex; align-items: center; justify-content: center; gap: 40px; flex-wrap: wrap; text-align: center; }
   .m-item {
     display: flex; flex-direction: column; align-items: center; gap: 12px;
-    cursor: pointer; padding: 14px 18px; border-radius: 16px; transition: background 0.2s, transform 0.15s;
+    cursor: pointer; padding: 14px 20px; border-radius: 18px; transition: background 0.2s, transform 0.15s, box-shadow 0.2s;
   }
-  .m-item:hover, .m-item:active { background: rgba(255,255,255,0.06); transform: scale(1.03); }
-  .m-icon { font-size: 46px; line-height: 1; filter: drop-shadow(0 0 12px rgba(255,255,255,0.3)); }
-  .m-label { font-size: 13px; letter-spacing: 1.5px; text-transform: uppercase; color: #cfd8e8; }
-  .m-divider { width: 1px; height: 90px; background: linear-gradient(180deg, transparent, rgba(255,255,255,0.35), transparent); }
+  .m-item:hover, .m-item:active { background: rgba(255,255,255,0.07); transform: scale(1.04); box-shadow: 0 0 28px rgba(89,184,255,0.2); }
+  .m-icon { font-size: 50px; line-height: 1; filter: drop-shadow(0 0 14px rgba(255,255,255,0.35)); }
+  .m-label { font-size: 13px; letter-spacing: 1.8px; text-transform: uppercase; color: #d3def0; }
+  .m-divider { width: 1px; height: 95px; background: linear-gradient(180deg, transparent, rgba(255,255,255,0.4), transparent); }
   .m-temp-box { display: flex; flex-direction: column; align-items: center; gap: 8px; }
-  .m-temp { font-size: 36px; font-weight: 300; }
+  .m-temp { font-size: 40px; font-weight: 300; letter-spacing: 1px; text-shadow: 0 0 20px rgba(120,180,255,0.5); }
   .m-lang { font-size: 13px; color: #9fb0c8; }
   .m-bottom { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; font-size: 13px; color: #b8c6dc; }
   .m-bottom-left, .m-bottom-right { display: flex; align-items: center; gap: 16px; }
   .m-pill {
-    display: flex; align-items: center; gap: 6px; padding: 6px 12px;
-    border-radius: 8px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1); cursor: pointer;
+    display: flex; align-items: center; gap: 6px; padding: 7px 14px;
+    border-radius: 10px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); cursor: pointer;
+    transition: background 0.2s;
   }
-  .m-pill:hover { background: rgba(255,255,255,0.12); }
-  .m-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); display: inline-block; }
+  .m-pill:hover { background: rgba(255,255,255,0.14); }
+  .m-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); display: inline-block; box-shadow: 0 0 8px var(--accent); }
 
-  /* Модалки */
+  /* ================= МОДАЛКИ ================= */
   .modal-bg {
-    position: fixed; inset: 0; z-index: 95; background: rgba(4, 7, 12, 0.85);
+    position: fixed; inset: 0; z-index: 95; background: rgba(4, 7, 12, 0.86);
     display: none; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box;
   }
   .modal-bg.active { display: flex; }
   .modal-card {
     width: 100%; max-width: 420px; background: #0d1422; border: 1px solid #263654;
-    border-radius: 16px; padding: 20px; box-sizing: border-box;
+    border-radius: 18px; padding: 22px; box-sizing: border-box; box-shadow: 0 20px 60px rgba(0,0,0,0.7);
   }
   .modal-card h2 { margin: 0 0 14px; font-size: 18px; }
   .modal-card label { display: block; font-size: 12px; color: #8fa3c4; margin: 10px 0 4px; }
@@ -68,7 +72,7 @@
     background: #080e1a; color: #eef4ff; font-size: 15px; box-sizing: border-box;
   }
   .modal-btn {
-    width: 100%; padding: 12px; border-radius: 8px; border: 0; font-weight: 700; font-size: 15px;
+    width: 100%; padding: 12px; border-radius: 10px; border: 0; font-weight: 700; font-size: 15px;
     background: var(--accent); color: #fff; margin-top: 14px; cursor: pointer;
   }
   .modal-btn.sec { background: #20304d; }
@@ -78,15 +82,16 @@
     position: fixed; top: 12px; left: 14px; right: 14px; z-index: 20;
     display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none;
   }
-  .hud-block { display: flex; flex-direction: column; gap: 4px; text-shadow: 0 2px 10px rgba(0,0,0,0.85); }
+  .hud-block { display: flex; flex-direction: column; gap: 4px; text-shadow: 0 2px 10px rgba(0,0,0,0.9); }
   .hud-dist { font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
   .hud-record { font-size: 11px; letter-spacing: 0.8px; color: #b6c5db; text-transform: uppercase; }
   .hud-bar { width: 190px; height: 3px; background: rgba(255,255,255,0.2); border-radius: 2px; overflow: hidden; margin-top: 2px; }
-  .hud-bar-fill { height: 100%; width: 20%; background: var(--accent); transition: width 0.3s; }
+  .hud-bar-fill { height: 100%; width: 20%; background: var(--accent); transition: width 0.3s; box-shadow: 0 0 8px var(--accent); }
 
   .hud-nav {
     position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 20;
-    text-align: center; text-shadow: 0 2px 10px rgba(0,0,0,0.9); pointer-events: none;
+    text-align: center; text-shadow: 0 2px 10px rgba(0,0,0,0.95); pointer-events: none;
+    background: rgba(10,15,25,0.45); padding: 6px 18px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.1);
   }
   .hud-nav-arrow { font-size: 20px; font-weight: 700; color: #fff; }
   .hud-nav-dist { font-size: 15px; font-weight: 700; }
@@ -94,53 +99,56 @@
 
   #hudSpeedBox {
     position: fixed; left: 18px; bottom: 112px; z-index: 20; pointer-events: none;
-    display: flex; align-items: baseline; gap: 8px; text-shadow: 0 2px 12px rgba(0,0,0,0.9);
+    display: flex; align-items: baseline; gap: 8px; text-shadow: 0 2px 12px rgba(0,0,0,0.95);
   }
-  #gearNum { font-size: 14px; color: #9eb2cc; border: 1px solid rgba(255,255,255,0.25); border-radius: 50%; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; }
-  #speedVal { font-size: 32px; font-weight: 700; }
+  #gearNum { font-size: 14px; color: #9eb2cc; border: 1px solid rgba(255,255,255,0.3); border-radius: 50%; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; }
+  #speedVal { font-size: 34px; font-weight: 800; }
   #speedUnit { font-size: 13px; color: #9eb2cc; }
 
   #combo {
     position: fixed; left: 50%; top: 24%; transform: translateX(-50%);
-    font: 900 28px system-ui; color: #ffd166; text-shadow: 0 0 18px rgba(0,0,0,0.9);
+    font: 900 30px system-ui; color: #ffd166; text-shadow: 0 0 22px rgba(0,0,0,0.95), 0 0 14px rgba(255,180,50,0.7);
     pointer-events: none; z-index: 20; opacity: 0; transition: opacity 0.2s;
   }
   #radioToast {
-    position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
-    font-size: 12px; color: #cfe3ff; background: rgba(10,15,25,0.75);
-    border: 1px solid rgba(255,255,255,0.15); padding: 6px 14px; border-radius: 20px;
+    position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%);
+    font-size: 12px; color: #cfe3ff; background: rgba(10,15,25,0.82);
+    border: 1px solid rgba(89,184,255,0.4); padding: 7px 16px; border-radius: 22px;
     pointer-events: none; z-index: 20; opacity: 0; transition: opacity 0.3s;
+    box-shadow: 0 0 18px rgba(89,184,255,0.25);
   }
 
-  /* ================= УПРАВЛЕНИЕ ================= */
+  /* ================= КНОПКИ УПРАВЛЕНИЯ ================= */
   .ctrl-btn {
     position: fixed; z-index: 30; user-select: none; -webkit-user-select: none;
-    background: rgba(10, 16, 26, 0.68); border: 1.5px solid rgba(255, 255, 255, 0.28);
+    background: rgba(10, 16, 26, 0.72); border: 1.5px solid rgba(255, 255, 255, 0.3);
     color: #eef4ff; display: flex; flex-direction: column; align-items: center; justify-content: center;
     border-radius: 16px; backdrop-filter: blur(8px);
-    box-shadow: 0 6px 22px rgba(0, 0, 0, 0.55); touch-action: none; font-weight: 600;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.6);
+    touch-action: none; font-weight: 600; transition: background 0.1s, transform 0.08s;
   }
-  .ctrl-btn:active { background: rgba(255, 255, 255, 0.22); transform: scale(0.97); }
+  .ctrl-btn:active { background: rgba(89,184,255,0.28); transform: scale(0.96); }
   .ctrl-icon { font-size: 20px; line-height: 1; }
   .ctrl-sub { font-size: 11px; color: #c6d4ea; margin-top: 3px; }
 
   #btnLeft  { left: 16px;  bottom: 20px; width: 96px; height: 70px; }
   #btnRight { left: 124px; bottom: 20px; width: 96px; height: 70px; }
-  #btnHand  { right: 222px; bottom: 20px; width: 92px; height: 70px; border-color: rgba(255, 106, 61, 0.5); }
+  #btnHand  { right: 222px; bottom: 20px; width: 92px; height: 70px; border-color: rgba(255, 106, 61, 0.55); }
   #btnBrake { right: 120px; bottom: 20px; width: 92px; height: 70px; }
-  #btnGas   { right: 18px;  bottom: 20px; width: 92px; height: 76px; border-color: rgba(255, 255, 255, 0.45); }
+  #btnGas   { right: 18px;  bottom: 20px; width: 92px; height: 76px; border-color: rgba(89,184,255,0.55); }
 
   .top-circle {
-    position: fixed; z-index: 30; width: 46px; height: 46px; border-radius: 50%;
-    background: rgba(10, 15, 25, 0.7); border: 1.5px solid rgba(255,255,255,0.26);
+    position: fixed; z-index: 30; width: 48px; height: 48px; border-radius: 50%;
+    background: rgba(10, 15, 25, 0.75); border: 1.5px solid rgba(255,255,255,0.3);
     color: #fff; display: flex; align-items: center; justify-content: center;
     font-size: 18px; backdrop-filter: blur(6px); touch-action: none; cursor: pointer;
+    box-shadow: 0 4px 18px rgba(0,0,0,0.55); transition: background 0.15s, box-shadow 0.15s, transform 0.08s;
   }
-  .top-circle:active { background: rgba(255,255,255,0.25); }
+  .top-circle:active { background: rgba(89,184,255,0.35); transform: scale(0.94); box-shadow: 0 0 18px rgba(89,184,255,0.5); }
   #btnPause  { right: 16px; top: 16px; }
-  #btnRadio  { right: 70px; top: 16px; font-size: 15px; }
-  #btnNext   { right: 124px; top: 16px; font-size: 14px; }
-  #btnReset  { right: 178px; top: 16px; font-size: 13px; }
+  #btnRadio  { right: 72px; top: 16px; font-size: 15px; }
+  #btnNext   { right: 128px; top: 16px; font-size: 14px; }
+  #btnReset  { right: 184px; top: 16px; font-size: 13px; }
 
   /* ================= АВАРИЯ ================= */
   #crashVignette {
@@ -155,24 +163,24 @@
     background: rgba(20, 0, 0, 0.55); backdrop-filter: blur(4px); text-align: center; padding: 20px;
   }
   #crashScreen.active { display: flex; }
-  .crash-title { font-size: 40px; font-weight: 900; letter-spacing: 4px; color: #ff3b3b; text-shadow: 0 0 30px rgba(255,0,0,0.9); }
+  .crash-title { font-size: 42px; font-weight: 900; letter-spacing: 4px; color: #ff3b3b; text-shadow: 0 0 30px rgba(255,0,0,0.9); }
   .crash-sub { font-size: 14px; color: #ffcaca; letter-spacing: 2px; margin: 6px 0 18px; }
   .crash-score { font-size: 18px; margin-bottom: 22px; }
   .crash-btn {
     padding: 14px 36px; border-radius: 12px; border: 0; font-weight: 800; font-size: 17px;
     background: linear-gradient(90deg, #c81e1e, #ff4747); color: #fff; cursor: pointer;
+    box-shadow: 0 8px 28px rgba(255,50,50,0.45);
   }
 </style>
 </head>
 <body>
 <div id="error"></div>
 
-<!-- ================= СТАРТОВОЕ МЕНЮ ================= -->
+<!-- ================= МЕНЮ ================= -->
 <div id="menuOverlay">
   <div class="m-top">
     <div class="m-logo"><span>♪</span> Winter Drift</div>
   </div>
-
   <div class="m-center">
     <div class="m-item" id="menuPlayBtn">
       <div class="m-icon">∞</div>
@@ -180,7 +188,7 @@
     </div>
     <div class="m-divider"></div>
     <div class="m-temp-box">
-      <div class="m-temp">-34°</div>
+      <div class="m-temp">-999°</div>
       <div class="m-lang">🌐 РУС ▾</div>
     </div>
     <div class="m-divider"></div>
@@ -189,14 +197,13 @@
       <div class="m-label">Настройки</div>
     </div>
   </div>
-
   <div class="m-bottom">
     <div class="m-bottom-left">
       <div class="m-pill" id="menuSettingsBtn2">☰ Настройки</div>
     </div>
     <div class="m-bottom-right">
       <div class="m-pill" id="menuScoresBtn">🏆 Таблица рекордов</div>
-      <div class="m-pill"><span class="m-dot"></span> Режим: Ночь</div>
+      <div class="m-pill"><span class="m-dot"></span> Режим: Арктическая ночь</div>
     </div>
   </div>
 </div>
@@ -323,7 +330,7 @@ const LS_QUALITY = 'wd_quality';
 let playerName = localStorage.getItem(LS_NAME) || 'Пуся';
 let bestDist = Number(localStorage.getItem(LS_RECORD) || 0);
 let carColor = localStorage.getItem(LS_COLOR) || '#d41818';
-let quality = localStorage.getItem(LS_QUALITY) || 'medium';
+let quality = localStorage.getItem(LS_QUALITY) || 'high';
 let myScore = 0;
 let currentDist = 0;
 let radioOn = false;
@@ -333,8 +340,8 @@ let gameStarted = false;
 
 const QUALITY_PRESETS = {
   low:    { snow: 600,  pixelRatio: 1.0, treeStep: 12 },
-  medium: { snow: 1200, pixelRatio: 1.5, treeStep: 9 },
-  high:   { snow: 2000, pixelRatio: 2.0, treeStep: 7 }
+  medium: { snow: 1400, pixelRatio: 1.5, treeStep: 9 },
+  high:   { snow: 2400, pixelRatio: 2.0, treeStep: 7 }
 };
 
 const el = id => document.getElementById(id);
@@ -418,24 +425,62 @@ el('toMenuBtn').onclick = () => {
 
 // ================= THREE =================
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x050810);
-scene.fog = new THREE.FogExp2(0x070c18, 0.008);
+scene.background = new THREE.Color(0x070c18);
+scene.fog = new THREE.FogExp2(0x0a1222, 0.0055);
 
-const camera = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, 0.1, 600);
+const camera = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, 0.1, 700);
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setSize(innerWidth, innerHeight);
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.9));
 renderer.shadowMap.enabled = false;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.35;
+renderer.toneMappingExposure = 1.42;
 document.body.appendChild(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0x6b85b8, 0x111826, 1.3));
-const moon = new THREE.DirectionalLight(0xa8c0ff, 1.1);
-moon.position.set(-30, 60, 40);
+scene.add(new THREE.HemisphereLight(0x90a8d8, 0x222a3a, 1.55));
+const moon = new THREE.DirectionalLight(0xd0e0ff, 1.35);
+moon.position.set(-40, 80, 40);
 scene.add(moon);
 
-// ================= ТЕКСТУРЫ =================
+// ================= ПРОЦЕДУРНЫЕ ТЕКСТУРЫ =================
+function makeSnowGroundTexture() {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#dbe6f7';
+  ctx.fillRect(0,0,256,256);
+  for (let i=0;i<2600;i++) {
+    const x = Math.random()*256, y = Math.random()*256;
+    const r = 1 + Math.random()*4;
+    const g = Math.random() > 0.5 ? 'rgba(255,255,255,0.45)' : 'rgba(155,180,220,0.28)';
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(40, 40);
+  return t;
+}
+function makeAsphaltTexture() {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#232a38';
+  ctx.fillRect(0,0,256,256);
+  for (let i=0;i<3200;i++) {
+    const x = Math.random()*256, y = Math.random()*256;
+    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(70,85,110,0.35)' : 'rgba(10,14,22,0.4)';
+    ctx.fillRect(x,y,2,2);
+  }
+  // лёгкие снежные потёки
+  for (let i=0;i<40;i++) {
+    const x = Math.random()*256, y = Math.random()*256;
+    ctx.fillStyle = 'rgba(210,225,245,0.12)';
+    ctx.beginPath(); ctx.arc(x,y,8+Math.random()*14,0,Math.PI*2); ctx.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(8, 8);
+  return t;
+}
 function makeSnowflakeTexture() {
   const c = document.createElement('canvas'); c.width = 32; c.height = 32;
   const ctx = c.getContext('2d');
@@ -446,7 +491,18 @@ function makeSnowflakeTexture() {
   ctx.fillStyle = g; ctx.fillRect(0,0,32,32);
   return new THREE.CanvasTexture(c);
 }
+const snowGroundTex = makeSnowGroundTexture();
+const asphaltTex = makeAsphaltTexture();
 const snowTex = makeSnowflakeTexture();
+
+// ================= СНЕЖНАЯ ЗЕМЛЯ =================
+const snowPlane = new THREE.Mesh(
+  new THREE.PlaneGeometry(1600, 1600),
+  new THREE.MeshStandardMaterial({ map: snowGroundTex, color: 0xe4eefc, roughness: 0.92 })
+);
+snowPlane.rotation.x = -Math.PI / 2;
+snowPlane.position.y = 0.0;
+scene.add(snowPlane);
 
 // ================= ДОРОГА =================
 const ROAD_W = 16.0;
@@ -456,7 +512,7 @@ const NUM_SAMPLES = 150;
 
 function roadCenterAt(s) {
   const x = Math.sin(s * 0.008) * 42 + Math.sin(s * 0.019) * 12;
-  const y = Math.sin(s * 0.006) * 7 + Math.sin(s * 0.015) * 2 + 5;
+  const y = 2.4 + Math.sin(s * 0.006) * 3.5 + Math.sin(s * 0.015) * 1.2;
   return { x, y };
 }
 function roadTangentAt(s) {
@@ -486,20 +542,17 @@ const asphaltRibbon = createRibbon(NUM_SAMPLES);
 const centerLineRibbon = createRibbon(NUM_SAMPLES);
 const leftLineRibbon = createRibbon(NUM_SAMPLES);
 const rightLineRibbon = createRibbon(NUM_SAMPLES);
-const leftBankRibbon = createRibbon(NUM_SAMPLES);
-const rightBankRibbon = createRibbon(NUM_SAMPLES);
 
-const roadAsphaltMat = new THREE.MeshStandardMaterial({ color: 0x252b38, roughness: 0.85, metalness: 0.1, side: THREE.DoubleSide });
-const roadLineMat = new THREE.MeshBasicMaterial({ color: 0xf2f6ff, side: THREE.DoubleSide });
-const snowBankMat = new THREE.MeshStandardMaterial({ color: 0xcdd9ee, roughness: 0.92, side: THREE.DoubleSide });
+const roadAsphaltMat = new THREE.MeshStandardMaterial({
+  map: asphaltTex, color: 0x303848, roughness: 0.82, metalness: 0.08, side: THREE.DoubleSide
+});
+const roadLineMat = new THREE.MeshBasicMaterial({ color: 0xf4f8ff, side: THREE.DoubleSide });
 
 const roadMeshes = [
   new THREE.Mesh(asphaltRibbon.geo, roadAsphaltMat),
   new THREE.Mesh(centerLineRibbon.geo, roadLineMat),
   new THREE.Mesh(leftLineRibbon.geo, roadLineMat),
-  new THREE.Mesh(rightLineRibbon.geo, roadLineMat),
-  new THREE.Mesh(leftBankRibbon.geo, snowBankMat),
-  new THREE.Mesh(rightBankRibbon.geo, snowBankMat)
+  new THREE.Mesh(rightLineRibbon.geo, roadLineMat)
 ];
 roadMeshes.forEach(m => { m.frustumCulled = false; scene.add(m); });
 
@@ -519,43 +572,30 @@ function updateRoadGeometry(carZ) {
     const o = i * 6;
 
     let p = asphaltRibbon.pos;
-    p[o+0] = c0.x - nx0*hw; p[o+1] = c0.y + 0.02; p[o+2] = s0;
-    p[o+3] = c0.x + nx0*hw; p[o+4] = c0.y + 0.02; p[o+5] = s0;
-    p[o+6] = c1.x - nx1*hw; p[o+7] = c1.y + 0.02; p[o+8] = s1;
-    p[o+9] = c1.x + nx1*hw; p[o+10] = c1.y + 0.02; p[o+11] = s1;
+    p[o+0] = c0.x - nx0*hw; p[o+1] = c0.y + 0.04; p[o+2] = s0;
+    p[o+3] = c0.x + nx0*hw; p[o+4] = c0.y + 0.04; p[o+5] = s0;
+    p[o+6] = c1.x - nx1*hw; p[o+7] = c1.y + 0.04; p[o+8] = s1;
+    p[o+9] = c1.x + nx1*hw; p[o+10] = c1.y + 0.04; p[o+11] = s1;
 
     p = centerLineRibbon.pos;
-    p[o+0] = c0.x - nx0*lw; p[o+1] = c0.y + 0.04; p[o+2] = s0;
-    p[o+3] = c0.x + nx0*lw; p[o+4] = c0.y + 0.04; p[o+5] = s0;
-    p[o+6] = c1.x - nx1*lw; p[o+7] = c1.y + 0.04; p[o+8] = s1;
-    p[o+9] = c1.x + nx1*lw; p[o+10] = c1.y + 0.04; p[o+11] = s1;
+    p[o+0] = c0.x - nx0*lw; p[o+1] = c0.y + 0.06; p[o+2] = s0;
+    p[o+3] = c0.x + nx0*lw; p[o+4] = c0.y + 0.06; p[o+5] = s0;
+    p[o+6] = c1.x - nx1*lw; p[o+7] = c1.y + 0.06; p[o+8] = s1;
+    p[o+9] = c1.x + nx1*lw; p[o+10] = c1.y + 0.06; p[o+11] = s1;
 
     const offL = -hw + 1.2;
     p = leftLineRibbon.pos;
-    p[o+0] = c0.x + nx0*(offL - lw); p[o+1] = c0.y + 0.04; p[o+2] = s0;
-    p[o+3] = c0.x + nx0*(offL + lw); p[o+4] = c0.y + 0.04; p[o+5] = s0;
-    p[o+6] = c1.x + nx1*(offL - lw); p[o+7] = c1.y + 0.04; p[o+8] = s1;
-    p[o+9] = c1.x + nx1*(offL + lw); p[o+10] = c1.y + 0.04; p[o+11] = s1;
+    p[o+0] = c0.x + nx0*(offL - lw); p[o+1] = c0.y + 0.06; p[o+2] = s0;
+    p[o+3] = c0.x + nx0*(offL + lw); p[o+4] = c0.y + 0.06; p[o+5] = s0;
+    p[o+6] = c1.x + nx1*(offL - lw); p[o+7] = c1.y + 0.06; p[o+8] = s1;
+    p[o+9] = c1.x + nx1*(offL + lw); p[o+10] = c1.y + 0.06; p[o+11] = s1;
 
     const offR = hw - 1.2;
     p = rightLineRibbon.pos;
-    p[o+0] = c0.x + nx0*(offR - lw); p[o+1] = c0.y + 0.04; p[o+2] = s0;
-    p[o+3] = c0.x + nx0*(offR + lw); p[o+4] = c0.y + 0.04; p[o+5] = s0;
-    p[o+6] = c1.x + nx1*(offR - lw); p[o+7] = c1.y + 0.04; p[o+8] = s1;
-    p[o+9] = c1.x + nx1*(offR + lw); p[o+10] = c1.y + 0.04; p[o+11] = s1;
-
-    const bankW = 14, bankDrop = 6;
-    p = leftBankRibbon.pos;
-    p[o+0] = c0.x - nx0*(hw + bankW); p[o+1] = c0.y - bankDrop; p[o+2] = s0;
-    p[o+3] = c0.x - nx0*hw; p[o+4] = c0.y + 0.01; p[o+5] = s0;
-    p[o+6] = c1.x - nx1*(hw + bankW); p[o+7] = c1.y - bankDrop; p[o+8] = s1;
-    p[o+9] = c1.x - nx1*hw; p[o+10] = c1.y + 0.01; p[o+11] = s1;
-
-    p = rightBankRibbon.pos;
-    p[o+0] = c0.x + nx0*hw; p[o+1] = c0.y + 0.01; p[o+2] = s0;
-    p[o+3] = c0.x + nx0*(hw + bankW); p[o+4] = c0.y - bankDrop; p[o+5] = s0;
-    p[o+6] = c1.x + nx1*hw; p[o+7] = c1.y + 0.01; p[o+8] = s1;
-    p[o+9] = c1.x + nx1*(hw + bankW); p[o+10] = c1.y - bankDrop; p[o+11] = s1;
+    p[o+0] = c0.x + nx0*(offR - lw); p[o+1] = c0.y + 0.06; p[o+2] = s0;
+    p[o+3] = c0.x + nx0*(offR + lw); p[o+4] = c0.y + 0.06; p[o+5] = s0;
+    p[o+6] = c1.x + nx1*(offR - lw); p[o+7] = c1.y + 0.06; p[o+8] = s1;
+    p[o+9] = c1.x + nx1*(offR + lw); p[o+10] = c1.y + 0.06; p[o+11] = s1;
   }
 
   asphaltRibbon.geo.attributes.position.needsUpdate = true;
@@ -563,20 +603,16 @@ function updateRoadGeometry(carZ) {
   centerLineRibbon.geo.attributes.position.needsUpdate = true;
   leftLineRibbon.geo.attributes.position.needsUpdate = true;
   rightLineRibbon.geo.attributes.position.needsUpdate = true;
-  leftBankRibbon.geo.attributes.position.needsUpdate = true;
-  leftBankRibbon.geo.computeVertexNormals();
-  rightBankRibbon.geo.attributes.position.needsUpdate = true;
-  rightBankRibbon.geo.computeVertexNormals();
 }
 
-// ================= ЁЛКИ =================
+// ================= ЁЛКИ НА СНЕГУ =================
 const trees = [];
 const treeGroup = new THREE.Group();
 scene.add(treeGroup);
 
-const trunkMat = new THREE.MeshStandardMaterial({ color: 0x3a2515, roughness: 0.9 });
-const foliageMat = new THREE.MeshStandardMaterial({ color: 0x183a26, roughness: 0.85 });
-const snowCapMat = new THREE.MeshStandardMaterial({ color: 0xe6effc, roughness: 0.85 });
+const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a3220, roughness: 0.92 });
+const foliageMat = new THREE.MeshStandardMaterial({ color: 0x1d4a30, roughness: 0.85 });
+const snowCapMat = new THREE.MeshStandardMaterial({ color: 0xf2f8ff, roughness: 0.82 });
 
 const trunkGeo = new THREE.CylinderGeometry(0.32, 0.45, 2.0, 6);
 const cone1Geo = new THREE.ConeGeometry(2.6, 4.2, 7);
@@ -607,13 +643,12 @@ function generateTreesForRange(startS, endS) {
 
     for (const side of [-1, 1]) {
       for (let row = 0; row < 3; row++) {
-        if (Math.random() < 0.18) continue;
-        const depth = hw + 4 + row * 7 + Math.random() * 4;
-        const bankDrop = Math.min(6, ((depth - hw) / 14) * 6);
+        if (Math.random() < 0.16) continue;
+        const depth = hw + 5 + row * 7.5 + Math.random() * 4;
         const tx = c.x + nx * depth * side;
-        const ty = c.y - bankDrop;
         const tz = s + (Math.random() - 0.5) * 6;
-        const scale = Math.max(0.5, 0.75 + Math.random() * 0.75 - row * 0.08);
+        const ty = 0.0; // на снегу
+        const scale = Math.max(0.55, 0.8 + Math.random() * 0.75 - row * 0.08);
         const mesh = createTreeMesh(scale);
         mesh.position.set(tx, ty, tz);
         treeGroup.add(mesh);
@@ -637,7 +672,7 @@ function updateTrees(carZ) {
   }
 }
 
-// ================= ФОНАРИ =================
+// ================= ФОНАРИ С РЕАЛЬНЫМ СВЕТОМ =================
 const lampsGroup = new THREE.Group();
 scene.add(lampsGroup);
 const poleGeo = new THREE.CylinderGeometry(0.12, 0.18, 8, 6);
@@ -663,7 +698,10 @@ function updateLamps(carZ) {
     const g = new THREE.Group();
     const pole = new THREE.Mesh(poleGeo, lampPoleMat); pole.position.y = 4; g.add(pole);
     const head = new THREE.Mesh(lampHeadGeo, lampHeadMat); head.position.y = 8.2; g.add(head);
-    g.position.set(c.x + nx * offset * side, c.y, lampLastS);
+    const light = new THREE.PointLight(0xffe1a0, 26, 34, 1.8);
+    light.position.set(0, 7.8, 0);
+    g.add(light);
+    g.position.set(c.x + nx * offset * side, 0, lampLastS);
     lampsGroup.add(g);
   }
 }
@@ -671,8 +709,8 @@ function updateLamps(carZ) {
 // ================= МОДЕЛЬ МАШИНЫ =================
 function buildCarModel(color, isPlayer = false) {
   const g = new THREE.Group();
-  const bodyMat = new THREE.MeshStandardMaterial({ color, roughness: 0.35, metalness: 0.55 });
-  const glassMat = new THREE.MeshStandardMaterial({ color: 0x0a0e16, roughness: 0.2, metalness: 0.8 });
+  const bodyMat = new THREE.MeshStandardMaterial({ color, roughness: 0.32, metalness: 0.58 });
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0x0a0e16, roughness: 0.18, metalness: 0.85 });
   const darkMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.7 });
 
   const lower = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.45, 4.3), bodyMat);
@@ -726,7 +764,7 @@ function buildCarModel(color, isPlayer = false) {
       rev.position.set(x,0.85,-2.17); g.add(rev);
       lights.reverse.push(rev);
     }
-    const tg = new THREE.PointLight(0xff2200, 12, 9, 2);
+    const tg = new THREE.PointLight(0xff2200, 14, 10, 2);
     tg.position.set(0, 0.9, -2.5);
     g.add(tg);
     lights.tailGlow = tg;
@@ -741,7 +779,7 @@ const bodyMat = playerCar.bodyMat;
 const carLights = playerCar.lights;
 scene.add(car);
 
-const spot = new THREE.SpotLight(0xfff2cc, 100, 85, Math.PI/4.0, 0.6, 1.3);
+const spot = new THREE.SpotLight(0xfff2cc, 110, 90, Math.PI/4.0, 0.6, 1.3);
 spot.position.set(0, 0.95, 2.2);
 const spotTarget = new THREE.Object3D();
 spotTarget.position.set(0, 0.2, 24);
@@ -864,7 +902,8 @@ function toggleRadio() {
   } else {
     if (radioEl) radioEl.pause();
   }
-  el('btnRadio').style.background = radioOn ? 'rgba(80,200,255,.4)' : 'rgba(10,15,25,0.7)';
+  el('btnRadio').style.background = radioOn ? 'rgba(89,184,255,.45)' : 'rgba(10,15,25,0.75)';
+  el('btnRadio').style.boxShadow = radioOn ? '0 0 18px rgba(89,184,255,0.6)' : '0 4px 18px rgba(0,0,0,0.55)';
 }
 
 el('btnRadio').addEventListener('click', toggleRadio);
@@ -879,22 +918,22 @@ addEventListener('keydown', e => {
 // ================= ГОРОД ВДАЛИ =================
 const cityGroup = new THREE.Group();
 scene.add(cityGroup);
-const cityCount = 700;
+const cityCount = 900;
 const cityGeo = new THREE.BufferGeometry();
 const cityPos = new Float32Array(cityCount * 3);
 const cityCol = new Float32Array(cityCount * 3);
 for (let i=0;i<cityCount;i++) {
   const angle = Math.random() * Math.PI * 2;
-  const radius = 200 + Math.random() * 180;
+  const radius = 220 + Math.random() * 200;
   cityPos[i*3] = Math.cos(angle) * radius;
-  cityPos[i*3+1] = -45 - Math.random() * 25;
+  cityPos[i*3+1] = -10 - Math.random() * 25;
   cityPos[i*3+2] = Math.sin(angle) * radius;
-  const c = new THREE.Color().setHSL(0.11 + Math.random()*0.1, 0.85, 0.5 + Math.random()*0.3);
+  const c = new THREE.Color().setHSL(0.10 + Math.random()*0.12, 0.85, 0.55 + Math.random()*0.3);
   cityCol[i*3] = c.r; cityCol[i*3+1] = c.g; cityCol[i*3+2] = c.b;
 }
 cityGeo.setAttribute('position', new THREE.BufferAttribute(cityPos, 3));
 cityGeo.setAttribute('color', new THREE.BufferAttribute(cityCol, 3));
-const cityMat = new THREE.PointsMaterial({ size: 2.4, vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false });
+const cityMat = new THREE.PointsMaterial({ size: 2.6, vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false });
 const cityPoints = new THREE.Points(cityGeo, cityMat);
 cityGroup.add(cityPoints);
 
@@ -915,7 +954,7 @@ function buildSnow(){
   }
   snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos,3));
   snow = new THREE.Points(snowGeo, new THREE.PointsMaterial({
-    map: snowTex, color:0xffffff, size:0.24, transparent:true, opacity:0.85, depthWrite:false
+    map: snowTex, color:0xffffff, size:0.26, transparent:true, opacity:0.9, depthWrite:false
   }));
   scene.add(snow);
 }
@@ -928,7 +967,7 @@ const carState = {
   velocity: new THREE.Vector2(0,0),
   steer: 0,
   prevWheels: [null,null,null,null],
-  y: 5,
+  y: 2.4,
   wheelSpin: 0
 };
 
@@ -938,7 +977,7 @@ function resetCar() {
   crashScreen.classList.remove('active');
   const c = roadCenterAt(0);
   carState.pos.set(c.x, 0, 0);
-  carState.y = c.y;
+  carState.y = c.y + 0.04;
   carState.angle = 0;
   carState.velocity.set(0, 0);
   carState.steer = 0;
@@ -957,6 +996,7 @@ function resetCar() {
   updateRoadGeometry(0);
   updateTrees(0);
   updateLamps(0);
+  snowPlane.position.set(c.x, 0, 0);
 }
 
 function triggerCrash() {
@@ -1024,7 +1064,7 @@ for (let i=0;i<SKID_MAX;i++){ const o=i*6, v=i*4;
 skidGeo.setAttribute('position', new THREE.BufferAttribute(skidPos,3));
 skidGeo.setIndex(new THREE.BufferAttribute(skidIdx,1));
 const skidMesh = new THREE.Mesh(skidGeo, new THREE.MeshBasicMaterial({
-  color: 0x050505, transparent:true, opacity:0.65, depthWrite:false, side:THREE.DoubleSide
+  color: 0x050505, transparent:true, opacity:0.7, depthWrite:false, side:THREE.DoubleSide
 }));
 skidMesh.frustumCulled = false;
 scene.add(skidMesh);
@@ -1035,8 +1075,8 @@ function addSkid(a, b, width) {
   if (len < 0.05) return;
   const nx = -dz/len*width/2, nz = dx/len*width/2;
   const v = skidHead * 12;
-  const ya = roadCenterAt(a.z).y + 0.05;
-  const yb = roadCenterAt(b.z).y + 0.05;
+  const ya = roadCenterAt(a.z).y + 0.09;
+  const yb = roadCenterAt(b.z).y + 0.09;
   skidPos[v+0]=a.x+nx; skidPos[v+1]=ya; skidPos[v+2]=a.z+nz;
   skidPos[v+3]=a.x-nx; skidPos[v+4]=ya; skidPos[v+5]=a.z-nz;
   skidPos[v+6]=b.x+nx; skidPos[v+7]=yb; skidPos[v+8]=b.z+nz;
@@ -1077,7 +1117,7 @@ function updateSkids() {
 }
 
 // ================= ДЫМ =================
-const SMOKE = 120;
+const SMOKE = 140;
 const smokeGeo = new THREE.BufferGeometry();
 const smokePos = new Float32Array(SMOKE*3);
 const smokeLife = new Float32Array(SMOKE);
@@ -1085,7 +1125,7 @@ const smokeVel = new Float32Array(SMOKE*3);
 for (let i=0;i<SMOKE;i++){ smokePos[i*3+1] = -100; }
 smokeGeo.setAttribute('position', new THREE.BufferAttribute(smokePos,3));
 const smoke = new THREE.Points(smokeGeo, new THREE.PointsMaterial({
-  map: snowTex, color: 0xdddddd, size: 1.2, transparent: true, opacity: 0.6, depthWrite: false
+  map: snowTex, color: 0xeef3ff, size: 1.3, transparent: true, opacity: 0.65, depthWrite: false
 }));
 scene.add(smoke);
 let smokeHead = 0;
@@ -1150,7 +1190,6 @@ function updateCar(dt){
     new THREE.Vector3(carState.velocity.x, 0, carState.velocity.y), dt
   );
 
-  // Мягкое ограничение по ширине дороги
   const centerNext = roadCenterAt(nextPos.z);
   const tangentNext = roadTangentAt(nextPos.z);
   const nx = tangentNext.z, nz = -tangentNext.x;
@@ -1165,7 +1204,6 @@ function updateCar(dt){
 
   carState.pos.copy(nextPos);
 
-  // Столкновение с ёлками
   let treeHit = false;
   const spd = carState.velocity.length();
   for (const tr of trees) {
@@ -1189,7 +1227,7 @@ function updateCar(dt){
   const centerNow = roadCenterAt(carState.pos.z);
   const tNow = roadTangentAt(carState.pos.z);
   const roadPitch = -Math.atan2(tNow.y, Math.hypot(tNow.x, 1));
-  carState.y += ((centerNow.y + 0.02) - carState.y) * Math.min(1, dt * 14);
+  carState.y += ((centerNow.y + 0.05) - carState.y) * Math.min(1, dt * 14);
 
   const spin = (handbrake ? 0 : vLong * dt / 0.42);
   carState.wheelSpin += spin;
@@ -1223,7 +1261,6 @@ function updateCar(dt){
   car.position.set(carState.pos.x, carState.y, carState.pos.z);
   car.rotation.set(roadPitch, carState.angle, 0, 'YXZ');
 
-  // Дистанция и очки
   currentDist = Math.max(currentDist, carState.pos.z);
   hudDist.textContent = Math.floor(currentDist) + ' м';
   hudScore.textContent = Math.floor(myScore) + ' очк.';
@@ -1253,12 +1290,10 @@ function updateCar(dt){
     comboEl.style.opacity = '0';
   }
 
-  // Спидометр и передача
   const kmh = Math.round(spd * 3.6);
   speedVal.textContent = kmh;
   gearNum.textContent = kmh < 15 ? 1 : kmh < 35 ? 2 : kmh < 60 ? 3 : kmh < 90 ? 4 : 5;
 
-  // Навигатор поворота (ищем изгиб впереди)
   updateNavHint(carState.pos.z, spd);
 
   if (engineRunning && audioCtx) {
@@ -1280,25 +1315,20 @@ function updateCar(dt){
   updateRoadGeometry(carState.pos.z);
   updateTrees(carState.pos.z);
   updateLamps(carState.pos.z);
-  cityGroup.position.set(carState.pos.x, carState.y, carState.pos.z);
+  snowPlane.position.set(carState.pos.x, 0, carState.pos.z);
+  cityGroup.position.set(carState.pos.x, 0, carState.pos.z);
 }
 
-// Навигационная подсказка о повороте впереди
 function updateNavHint(carZ, spd) {
   const lookDist = 95;
   const pNow = roadCenterAt(carZ);
-  const tNow = roadTangentAt(carZ);
   const pAhead = roadCenterAt(carZ + lookDist);
   const dx = pAhead.x - pNow.x;
   const dz = lookDist;
   const angle = Math.atan2(dx, dz);
-  if (angle > 0.12) {
-    navArrow.textContent = '↗';
-  } else if (angle < -0.12) {
-    navArrow.textContent = '↖';
-  } else {
-    navArrow.textContent = '↑';
-  }
+  if (angle > 0.12) navArrow.textContent = '↗';
+  else if (angle < -0.12) navArrow.textContent = '↖';
+  else navArrow.textContent = '↑';
   navDist.textContent = `${lookDist} м`;
   navSpeed.textContent = `~ ${Math.max(40, Math.round(spd * 3.6 + 30))} км/ч`;
 }
